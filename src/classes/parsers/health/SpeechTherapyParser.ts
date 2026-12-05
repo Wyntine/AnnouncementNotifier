@@ -23,7 +23,7 @@ import { Parser } from "../../Parser.ts";
 export class SpeechTherapyParser extends Parser {
   constructor() {
     super(
-      "hs-dkt",
+      "healtsci-st",
       "dilkonusmaterapisi.hacettepe.edu.tr",
       "/duyurular.shtml",
       undefined,
@@ -35,7 +35,9 @@ export class SpeechTherapyParser extends Parser {
    * Plain filenames are resolved against the site root; the base implementation
    * would mistake a bare "*.pdf" for a full domain.
    */
-  public override addBaseSite<Link extends string | undefined>(link: Link): Link {
+  public override addBaseSite<Link extends string | undefined>(
+    link: Link,
+  ): Link {
     if (!link) return undefined as Link;
 
     const trimmed = link.trim();
@@ -111,7 +113,9 @@ export class SpeechTherapyParser extends Parser {
 }
 
 function parseDate(text: string): number | undefined {
-  const match = /(\d{2})\.(\d{2})\.(\d{2})(?:\s+Saat:(\d{2}):(\d{2}))?/.exec(text);
+  const match = /(\d{2})\.(\d{2})\.(\d{2})(?:\s+Saat:(\d{2}):(\d{2}))?/.exec(
+    text,
+  );
   if (!match) return undefined;
 
   const [, day, month, year, hour, minute] = match;

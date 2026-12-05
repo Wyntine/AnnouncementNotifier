@@ -8,7 +8,7 @@ import { Parser } from "../../Parser.ts";
 
 export class CSParser extends Parser {
   constructor() {
-    super("cs", "cs.hacettepe.edu.tr", "/json/announcements.json");
+    super("compsci-cs", "cs.hacettepe.edu.tr", "/json/announcements.json");
   }
 
   // TODO: Add HTML-like href functionality later.

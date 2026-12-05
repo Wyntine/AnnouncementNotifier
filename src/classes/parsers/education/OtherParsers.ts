@@ -10,10 +10,10 @@ export class EducationParser extends Parser {
   }
 }
 
-export class TSSEducationParser extends Parser {
+export class TurkishSocialSciencesEducationParser extends Parser {
   constructor() {
     super(
-      "edu-tss",
+      "edu-tsse",
       "turkceegitimi.hacettepe.edu.tr",
       "/tr/duyurular/duyurular-1",
     );

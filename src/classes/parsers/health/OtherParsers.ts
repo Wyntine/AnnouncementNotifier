@@ -11,26 +11,26 @@ import { Parser } from "../../Parser.ts";
 
 export class HealthSciencesParser extends Parser {
   constructor() {
-    super("hs", "sbf.hacettepe.edu.tr", "/tr/duyurular/duyurular-3");
+    super("healtsci", "sbf.hacettepe.edu.tr", "/tr/duyurular/duyurular-3");
   }
 }
 
 export class NutritionDieteticsParser extends Parser {
   constructor() {
-    super("hs-bdb", "bdb.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
+    super("healtsci-nutr", "bdb.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
 }
 
 export class ChildDevelopmentParser extends Parser {
   constructor() {
-    super("hs-cge", "cge.hacettepe.edu.tr", "/tr/duyurular/anasayfa-3");
+    super("healtsci-cd", "cge.hacettepe.edu.tr", "/tr/duyurular/anasayfa-3");
   }
 }
 
 export class OccupationalTherapyParser extends Parser {
   constructor() {
     super(
-      "hs-ergo",
+      "healtsci-occt",
       "ergoterapi.hacettepe.edu.tr",
       "/tr/duyurular/guncel_duyurular-6",
     );
@@ -39,12 +39,20 @@ export class OccupationalTherapyParser extends Parser {
 
 export class AudiologyParser extends Parser {
   constructor() {
-    super("hs-odyoloji", "sbfodyoloji.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
+    super(
+      "healtsci-audio",
+      "sbfodyoloji.hacettepe.edu.tr",
+      "/tr/duyurular/duyurular-1",
+    );
   }
 }
 
 export class ParamedicParser extends Parser {
   constructor() {
-    super("hs-paramedik", "paramedik.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
+    super(
+      "healtsci-param",
+      "paramedik.hacettepe.edu.tr",
+      "/tr/duyurular/duyurular-1",
+    );
   }
 }

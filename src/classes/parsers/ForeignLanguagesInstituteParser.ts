@@ -1,8 +1,8 @@
 import { Parser } from "../Parser.ts";
 
-export class YDYOParser extends Parser {
+export class ForeignLanguagesInstituteParser extends Parser {
   constructor() {
-    super("ydyo", "ydyo.hacettepe.edu.tr", {
+    super("flangs", "ydyo.hacettepe.edu.tr", {
       general: "/tr/duyurular/genel-1",
       de: "/tr/duyurular/almanca_hazirlik-5",
       fr: "/tr/duyurular/fransizca_hazirlik-6",

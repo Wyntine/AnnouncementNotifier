@@ -1,5 +1,3 @@
-// Education Department Parsers
-
 export * from "./foreign/index.ts";
 export * from "./mse/index.ts";
 export * from "./OtherParsers.ts";

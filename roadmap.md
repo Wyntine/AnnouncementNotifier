@@ -3,14 +3,14 @@
 ## School department sites
 
 - [ ] [**SKSDB**](https://sksdb.hacettepe.edu.tr/bidbnew/announcements.php)
-- [x] [**YDYO**](https://ydyo.hacettepe.edu.tr)
+- [x] [**Foreign Languages Institute**](https://ydyo.hacettepe.edu.tr)
   - [x] [_General_](https://ydyo.hacettepe.edu.tr/tr/duyurular/genel-1)
   - [x] [_English_](https://ydyo.hacettepe.edu.tr/tr/duyurular/ingilizce_hazirlik-2)
   - [x] [_French_](https://ydyo.hacettepe.edu.tr/tr/duyurular/fransizca_hazirlik-6)
   - [x] [_German_](https://ydyo.hacettepe.edu.tr/tr/duyurular/almanca_hazirlik-5)
   - [x] [_Modern Langs_](https://ydyo.hacettepe.edu.tr/tr/duyurular/modern_diller-7)
   - [ ] [_Archive_](https://ydyo.hacettepe.edu.tr/tr/duyurular/duyuru_arsivi-18)
-- [x] [**Computer/Information**](https://bbbf.hacettepe.edu.tr/tr/duyurular)
+- [x] [**Computing & Information Sciences**](https://bbbf.hacettepe.edu.tr/tr/duyurular)
   - [x] [**CS**](https://cs.hacettepe.edu.tr/announcements)
   - [x] [**AI**](https://ai.hacettepe.edu.tr/news.html)
 - [x] [**Dentistry**](https://dis.hacettepe.edu.tr/)

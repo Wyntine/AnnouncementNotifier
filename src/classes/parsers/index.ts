@@ -1,10 +1,11 @@
 import type { Parser } from "../Parser.ts";
 
-import * as bbbf from "./bbbf/index.ts";
+import * as administrativeSciences from "./administrative-sciences/index.ts";
+import * as computing from "./computing/index.ts";
 import { DentistryParser } from "./DentistryParser.ts";
 import * as education from "./education/index.ts";
 import * as engineering from "./engineering/index.ts";
-import * as feas from "./feas/index.ts";
+import { ForeignLanguagesInstituteParser } from "./ForeignLanguagesInstituteParser.ts";
 import * as finearts from "./finearts/index.ts";
 import * as health from "./health/index.ts";
 import { LawParser } from "./LawParser.ts";
@@ -13,14 +14,14 @@ import { NursingParser } from "./NursingParser.ts";
 import { PharmacyParser } from "./PharmacyParser.ts";
 import { PhysicalTherapyParser } from "./PhysicalTherapyParser.ts";
 import * as science from "./science/index.ts";
-import { YDYOParser } from "./YDYOParser.ts";
 
 export {
-  bbbf,
+  administrativeSciences,
+  computing,
   DentistryParser,
   education,
   engineering,
-  feas,
+  ForeignLanguagesInstituteParser,
   finearts,
   health,
   LawParser,
@@ -29,23 +30,22 @@ export {
   PharmacyParser,
   PhysicalTherapyParser,
   science,
-  YDYOParser,
 };
 
 export function collectAllParsers(): Parser[] {
   const additionalParsers = [
     DentistryParser,
     PharmacyParser,
-    YDYOParser,
+    ForeignLanguagesInstituteParser,
     PhysicalTherapyParser,
     LawParser,
     NursingParser,
   ] as const;
 
   const allParserConstructors = [
-    bbbf,
+    administrativeSciences,
+    computing,
     education,
-    feas,
     engineering,
     literature,
     finearts,

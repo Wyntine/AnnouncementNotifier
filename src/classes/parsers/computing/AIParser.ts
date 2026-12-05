@@ -14,7 +14,7 @@ import { Parser } from "../../Parser.ts";
  */
 export class AIParser extends Parser {
   constructor() {
-    super("ai", "ai.hacettepe.edu.tr", "/news.html");
+    super("compsci-ai", "ai.hacettepe.edu.tr", "/news.html");
   }
 
   public override parse(siteData: string) {

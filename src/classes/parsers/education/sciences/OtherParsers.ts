@@ -1,12 +1,12 @@
 import { Parser } from "../../../Parser.ts";
 
-export class CIParser extends Parser {
+export class CurriculumAndInstructionParser extends Parser {
   constructor() {
     super("edu-sci-ci", "epo.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
 }
 
-export class EAParser extends Parser {
+export class EducationalAdministrationParser extends Parser {
   constructor() {
     super("edu-sci-ea", "eytpe.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
@@ -18,23 +18,23 @@ export class EducationalSciencesParser extends Parser {
   }
 }
 
-export class LLLParser extends Parser {
+export class LifeLongLearningParser extends Parser {
   constructor() {
     super("edu-sci-lll", "hbo.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
 }
 
-export class MEParser extends Parser {
+export class MeasurementAndEvaluationParser extends Parser {
   constructor() {
     super("edu-sci-me", "eod.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
 }
 
-export class PCParser extends Parser {
+export class GuidanceAndCounselingParser extends Parser {
   // TODO: Remove the last announcement which has the announcement archive
   // TODO: Add a custom filter function for both initialization and
   // TODO: after initizalization
   constructor() {
-    super("edu-sci-pc", "pdr.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
+    super("edu-sci-gpc", "pdr.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
   }
 }

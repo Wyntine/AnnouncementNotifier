@@ -79,7 +79,7 @@ export class PsychologyParser extends Parser {
   }
 }
 
-export class TIParser extends Parser {
+export class TranslationAndInterpretingParser extends Parser {
   constructor() {
     super("lit-ti", "mtb.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-1",
@@ -89,9 +89,9 @@ export class TIParser extends Parser {
   }
 }
 
-export class TurkishDialetcsParser extends Parser {
+export class TurkishDialectsParser extends Parser {
   constructor() {
-    super("lit-trdia", "ctl.hacettepe.edu.tr", {
+    super("lit-turkish-dialects", "ctl.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-4",
       news: "/tr/duyurular/haberler-3",
       student: "/tr/duyurular/ogrenci_duyurulari-1",
@@ -101,7 +101,7 @@ export class TurkishDialetcsParser extends Parser {
 
 export class TurkishFolkloreParser extends Parser {
   constructor() {
-    super("lit-trfolk", "halkbilimi.hacettepe.edu.tr", {
+    super("lit-turfolk", "halkbilimi.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-4",
       student: "/tr/duyurular/ogrenci-5",
     });
@@ -110,6 +110,10 @@ export class TurkishFolkloreParser extends Parser {
 
 export class TurkishLiteratureParser extends Parser {
   constructor() {
-    super("lit-tr", "turkoloji.hacettepe.edu.tr", "/tr/duyurular/duyurular-2");
+    super(
+      "lit-turlit",
+      "turkoloji.hacettepe.edu.tr",
+      "/tr/duyurular/duyurular-2",
+    );
   }
 }

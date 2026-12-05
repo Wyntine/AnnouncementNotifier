@@ -1,18 +1,18 @@
 import { Parser } from "../../../Parser.ts";
 
-export class ASDEducationParser extends Parser {
+export class AutismSpectrumDisorderEducationParser extends Parser {
   constructor() {
     super(
-      "edu-special-asd",
+      "edu-special-asde",
       "otizm.hacettepe.edu.tr",
       "/tr/duyurular/duyurular-1",
     );
   }
 }
 
-export class ESIDParser extends Parser {
+export class IntellectualDisabilityEducationParser extends Parser {
   constructor() {
-    super("edu-special-esid", "zihinengelliler.hacettepe.edu.tr", {
+    super("edu-special-ide", "zihinengelliler.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-1",
       schedule: "/tr/duyurular/dersler-3",
     });
