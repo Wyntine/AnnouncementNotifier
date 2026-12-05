@@ -1,11 +1,7 @@
 import { load } from "cheerio";
 import type { ParsedAnnouncement } from "../types/announcements.ts";
 import { log, logParser } from "../utils/log.ts";
-import {
-  fetchSchoolSitesWithTLSOff,
-  isRequestOk,
-  isUnreachable,
-} from "../utils/network.ts";
+import { fetchSchoolSitesWithTLSOff, isRequestOk } from "../utils/network.ts";
 import {
   encodeLink,
   isLinkAFile,
@@ -104,12 +100,6 @@ export class Parser {
         const isFile = isLinkAFile(link);
         const isParseable =
           link.startsWith(`https://${this.baseSite}`) && !isFile;
-
-        if (isUnreachable(link)) {
-          // TODO: Error log
-          logParser(`Unreachable link detected: ${link}`);
-          continue;
-        }
 
         // TODO: parseSubSite fetches every announcement link (N+1 requests); add caching/concurrency limit
         const subSiteLinks = isParseable

@@ -1,14 +1,13 @@
 import { Agent } from "undici";
 import { log } from "./log.ts";
 
-export const unreachableSites: string[] = [
-  /*"etkinlikler.hacettepe.edu.tr"*/
-];
-
 // Undici's request() is expected to return a promise-like here
 export async function fetchSchoolSitesWithTLSOff(url: string) {
   const urlData = new URL(url);
-  const { origin, pathname: path } = urlData;
+  // Keep the query string (e.g. `post.php?id=...`); dropping `search`
+  // breaks sites that serve content based on query parameters (e.g. SKSDB).
+  const { origin, pathname, search } = urlData;
+  const path = `${pathname}${search}`;
   // TODO: Reuse module-level Agent instances instead of creating new ones per call
   const insecureAgent = new Agent({ connect: { rejectUnauthorized: false } });
   const secureAgent = new Agent();
@@ -26,11 +25,4 @@ export function isRequestOk(statusCode: number): boolean {
 
 export function urlOrigin(url: string): string {
   return new URL(url).origin;
-}
-
-// TODO: Implement solid error handling later
-// TODO: Return boolean instead of string|undefined; handle malformed URLs in urlOrigin
-export function isUnreachable(url: string) {
-  const origin = urlOrigin(url);
-  return unreachableSites.find((site) => origin.includes(site));
 }

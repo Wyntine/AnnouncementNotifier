@@ -5,7 +5,7 @@ import * as parsers from "./classes/parsers/index.ts";
 import { log } from "./utils/log.ts";
 
 const ANNOUNCEMENTS_PER_PARSER = 5;
-const checkedParsers = [parsers.sportssciences]
+const checkedParsers = [parsers.SKSDBParser]
   .flatMap<new () => Parser>((parser) =>
     typeof parser === "function" ? parser : Object.values(parser),
   )

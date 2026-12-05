@@ -14,6 +14,7 @@ import { MedicineParser } from "./MedicineParser.ts";
 import { NursingParser } from "./NursingParser.ts";
 import { PharmacyParser } from "./PharmacyParser.ts";
 import { PhysicalTherapyParser } from "./PhysicalTherapyParser.ts";
+import { SKSDBParser } from "./SKSDBParser.ts";
 import * as science from "./science/index.ts";
 import * as sportssciences from "./sportssciences/index.ts";
 
@@ -32,6 +33,7 @@ export {
   NursingParser,
   PharmacyParser,
   PhysicalTherapyParser,
+  SKSDBParser,
   science,
   sportssciences,
 };
@@ -45,6 +47,7 @@ export function collectAllParsers(): Parser[] {
       LawParser,
       NursingParser,
       MedicineParser,
+      SKSDBParser,
     ] as const,
     allParserConstructors = [
       administrativeSciences,

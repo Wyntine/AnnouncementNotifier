@@ -2,7 +2,7 @@
 
 ## School department sites
 
-- [ ] [**SKSDB**](https://sksdb.hacettepe.edu.tr/bidbnew/announcements.php)
+- [x] [**SKSDB**](https://sksdb.hacettepe.edu.tr/bidbnew/announcements.php)
 - [x] [**Foreign Languages Institute**](https://ydyo.hacettepe.edu.tr)
   - [x] [_General_](https://ydyo.hacettepe.edu.tr/tr/duyurular/genel-1)
   - [x] [_English_](https://ydyo.hacettepe.edu.tr/tr/duyurular/ingilizce_hazirlik-2)
