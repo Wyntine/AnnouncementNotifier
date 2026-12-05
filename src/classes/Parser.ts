@@ -20,7 +20,7 @@ export class Parser {
   public name: string;
   public baseSite: string;
   public sites: string | SubParsers;
-  public urlsAsFile: string[] = [];
+  // public urlsAsFile: string[] = [];
   /**
    * Character encoding used to decode the announcement page body.
    * Defaults to UTF-8 (the TextDecoder default). Some Hacettepe sites
@@ -40,16 +40,11 @@ export class Parser {
     name: string,
     baseSite: string,
     sites: string | SubParsers,
-    urlsAsFile?: string[],
     siteEncoding?: string,
   ) {
     this.name = name;
     this.baseSite = baseSite;
     this.sites = sites;
-
-    if (urlsAsFile) {
-      this.urlsAsFile = urlsAsFile;
-    }
 
     if (siteEncoding) {
       this.siteEncoding = siteEncoding;
@@ -106,7 +101,7 @@ export class Parser {
           continue;
         }
 
-        const isFile = isLinkAFile(link) || this.urlsAsFile.includes(link);
+        const isFile = isLinkAFile(link);
         const isParseable =
           link.startsWith(`https://${this.baseSite}`) && !isFile;
 
@@ -124,7 +119,7 @@ export class Parser {
         announcements.push({
           date,
           title,
-          ...parseLinkByType(subSiteLinks, this.urlsAsFile),
+          ...parseLinkByType(subSiteLinks),
           ...(isParseable ? { url: link } : {}),
         });
       }

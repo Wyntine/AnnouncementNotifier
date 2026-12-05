@@ -10,10 +10,12 @@ import * as finearts from "./finearts/index.ts";
 import * as health from "./health/index.ts";
 import { LawParser } from "./LawParser.ts";
 import * as literature from "./literature/index.ts";
+import { MedicineParser } from "./MedicineParser.ts";
 import { NursingParser } from "./NursingParser.ts";
 import { PharmacyParser } from "./PharmacyParser.ts";
 import { PhysicalTherapyParser } from "./PhysicalTherapyParser.ts";
 import * as science from "./science/index.ts";
+import * as sportssciences from "./sportssciences/index.ts";
 
 export {
   administrativeSciences,
@@ -26,10 +28,12 @@ export {
   health,
   LawParser,
   literature,
+  MedicineParser,
   NursingParser,
   PharmacyParser,
   PhysicalTherapyParser,
   science,
+  sportssciences,
 };
 
 export function collectAllParsers(): Parser[] {
@@ -40,6 +44,7 @@ export function collectAllParsers(): Parser[] {
       PhysicalTherapyParser,
       LawParser,
       NursingParser,
+      MedicineParser,
     ] as const,
     allParserConstructors = [
       administrativeSciences,
@@ -50,6 +55,7 @@ export function collectAllParsers(): Parser[] {
       finearts,
       health,
       science,
+      sportssciences,
     ]
       .flatMap((department) => Object.values(department))
       .concat(additionalParsers);

@@ -26,7 +26,6 @@ export class SpeechTherapyParser extends Parser {
       "healtsci-st",
       "dilkonusmaterapisi.hacettepe.edu.tr",
       "/duyurular.shtml",
-      undefined,
       "iso-8859-9",
     );
   }
