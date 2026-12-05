@@ -13,7 +13,7 @@ export function normalizeUnevenHTMLToArray(text: string): string[] {
 }
 
 export function normalizeNewlines(text: string): string {
-  return text.replace(/\n(?!\n)/g, " ").replaceAll("  ", " ");
+  return text.replaceAll(/\n(?!\n)/g, " ").replaceAll("  ", " ");
 }
 
 /**
@@ -44,21 +44,31 @@ export function parseLinkByType(
 
       return prev;
     },
-    { links: [] as string[], files: [] as string[] },
+    { files: [] as string[], links: [] as string[] },
   );
 
   let resultObj = {};
 
-  if (result.files.length) resultObj = { ...resultObj, files: result.files };
-  if (result.links.length) resultObj = { ...resultObj, links: result.links };
+  if (result.files.length > 0) {
+    resultObj = { ...resultObj, files: result.files };
+  }
+
+  if (result.links.length > 0) {
+    resultObj = { ...resultObj, links: result.links };
+  }
 
   return resultObj;
 }
 
 // Links that are never useful for the announcements (e.g. phone numbers).
 export function isIgnoredLink(link: string): boolean {
-  if (link.startsWith("tel:")) return true;
-  if (link.startsWith("http://") || link.startsWith("https://")) return false;
+  if (link.startsWith("tel:")) {
+    return true;
+  }
+
+  if (link.startsWith("http://") || link.startsWith("https://")) {
+    return false;
+  }
   // Other exception links (e.g. mailto:) are meaningful, keep them.
   return !linkHasException(link);
 }
@@ -68,10 +78,10 @@ export function isIgnoredLink(link: string): boolean {
 export function isLinkAFile(link: string): boolean {
   try {
     const url = new URL(link);
-    const linkExtension = url.pathname.split("/").at(-1);
+    const linkExtension = url.pathname.split("/").at(-1) ?? "";
 
     return (
-      !!linkExtension?.includes(".") &&
+      linkExtension.includes(".") &&
       // TODO: Use endsWith instead of includes for extension matching
       !excludedFileExtensions.find((file) => linkExtension.includes(file)) &&
       !linkHasException(link)

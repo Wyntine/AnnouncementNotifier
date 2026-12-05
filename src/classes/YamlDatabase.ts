@@ -13,7 +13,7 @@ import type {
 const sleep = promisify(setTimeout);
 
 export class YamlDatabase implements DatabaseHelper {
-  private static filePath = join(".", "database", "announcements.yml");
+  private static readonly filePath = join(".", "database", "announcements.yml");
 
   private lastChecked = 0;
   private announcements: AnnouncementSchema[] = [];
@@ -28,13 +28,12 @@ export class YamlDatabase implements DatabaseHelper {
     options: GetAnnouncementsOptions = {},
   ): AnnouncementSchema[] {
     const { parsers = [], after } = options;
-
-    const parserFiltered = parsers.length
-      ? this.announcements.filter((announcement) =>
-          parsers.includes(announcement.parser),
-        )
-      : this.announcements;
-
+    const parserFiltered =
+      parsers.length > 0
+        ? this.announcements.filter((announcement) =>
+            parsers.includes(announcement.parser),
+          )
+        : this.announcements;
     const timeFiltered = after
       ? parserFiltered.filter((announcement) => announcement.date > after)
       : parserFiltered;
@@ -69,19 +68,21 @@ export class YamlDatabase implements DatabaseHelper {
       lastChecked: this.lastChecked,
     };
 
-    await writeFile(YamlDatabase.filePath, stringify(newData), "utf-8");
+    await writeFile(YamlDatabase.filePath, stringify(newData), "utf8");
   }
 
   public async load() {
     if (!existsSync(YamlDatabase.filePath)) {
-      await writeFile(YamlDatabase.filePath, "{}", "utf-8");
+      await writeFile(YamlDatabase.filePath, "{}", "utf8");
       // TODO: Warn about new database creation.
     }
 
     // TODO: Handle malformed YAML (parse can throw)
-    const data = parse(
-      await readFile(YamlDatabase.filePath, "utf-8"),
-    ) as DatabaseSchema;
+    const parsed: unknown = parse(
+      await readFile(YamlDatabase.filePath, "utf8"),
+    );
+    const data: DatabaseSchema =
+      typeof parsed === "object" && parsed !== null ? parsed : {};
 
     if (data.lastChecked) {
       this.lastChecked = data.lastChecked;

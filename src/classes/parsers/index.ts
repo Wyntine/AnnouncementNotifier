@@ -34,26 +34,25 @@ export {
 
 export function collectAllParsers(): Parser[] {
   const additionalParsers = [
-    DentistryParser,
-    PharmacyParser,
-    ForeignLanguagesInstituteParser,
-    PhysicalTherapyParser,
-    LawParser,
-    NursingParser,
-  ] as const;
-
-  const allParserConstructors = [
-    administrativeSciences,
-    computing,
-    education,
-    engineering,
-    literature,
-    finearts,
-    health,
-    science,
-  ]
-    .flatMap((department) => Object.values(department))
-    .concat(additionalParsers);
+      DentistryParser,
+      PharmacyParser,
+      ForeignLanguagesInstituteParser,
+      PhysicalTherapyParser,
+      LawParser,
+      NursingParser,
+    ] as const,
+    allParserConstructors = [
+      administrativeSciences,
+      computing,
+      education,
+      engineering,
+      literature,
+      finearts,
+      health,
+      science,
+    ]
+      .flatMap((department) => Object.values(department))
+      .concat(additionalParsers);
 
   return allParserConstructors.map((parser) => new parser());
 }

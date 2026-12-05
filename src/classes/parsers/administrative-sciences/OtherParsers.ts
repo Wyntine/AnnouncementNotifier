@@ -4,9 +4,9 @@ export class ConsumerSciencesParser extends Parser {
   constructor() {
     super("adminsci-cons", "atb.hacettepe.edu.tr", {
       general: "/tr/duyurular/genel-17",
-      undergrad: "/tr/duyurular/lisans_dersleri_ve_sinavlari-12",
-      postgrad: "/tr/duyurular/lisansustu-16",
       internship: "/tr/duyurular/staj-14",
+      postgrad: "/tr/duyurular/lisansustu-16",
+      undergrad: "/tr/duyurular/lisans_dersleri_ve_sinavlari-12",
     });
   }
 }
@@ -14,9 +14,9 @@ export class ConsumerSciencesParser extends Parser {
 export class EconomicsParser extends Parser {
   constructor() {
     super("adminsci-econ", "econ.hacettepe.edu.tr", {
-      undergrad: "/tr/duyurular/lisans_ogrencileri-12",
-      postgrad: "/tr/duyurular/lisansustu_ogrencileri-13",
       other: "/tr/duyurular/diger-11",
+      postgrad: "/tr/duyurular/lisansustu_ogrencileri-13",
+      undergrad: "/tr/duyurular/lisans_ogrencileri-12",
     });
   }
 }
@@ -34,8 +34,8 @@ export class HealthManagementParser extends Parser {
 export class AdministrativeSciencesParser extends Parser {
   constructor() {
     super("adminsci", "iibf.hacettepe.edu.tr", {
-      student: "/tr/duyurular/ogrenci_duyurulari-5",
       staff: "/tr/duyurular/personel_duyurulari-7",
+      student: "/tr/duyurular/ogrenci_duyurulari-5",
     });
   }
 }
@@ -44,8 +44,8 @@ export class InternationalRelationsParser extends Parser {
   constructor() {
     super("adminsci-ir", "ir.hacettepe.edu.tr", {
       general: "/tr/duyurular/genel_duyurular-5",
-      undergrad: "/tr/duyurular/lisans_duyurulari-6",
       postgrad: "/tr/duyurular/lisansustu_duyurulari-7",
+      undergrad: "/tr/duyurular/lisans_duyurulari-6",
     });
   }
 }
@@ -80,8 +80,8 @@ export class SocialWorkParser extends Parser {
   constructor() {
     super("adminsci-sw", "shy.hacettepe.edu.tr", {
       general: "/tr/duyurular/genel_duyuru-8",
-      undergrad: "/tr/duyurular/lisans_duyuru-9",
       postgrad: "/tr/duyurular/lisansustu_duyuru-10",
+      undergrad: "/tr/duyurular/lisans_duyuru-9",
     });
   }
 }

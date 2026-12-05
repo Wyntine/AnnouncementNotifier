@@ -1,0 +1,65 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "plugins": ["typescript", "unicorn"],
+  "env": {
+    "node": true
+  },
+  "ignorePatterns": [
+    "dist/",
+    "coverage/",
+    "research/",
+    "test/",
+    "tsdown.config.ts"
+  ],
+  "rules": {
+    "typescript/await-thenable": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/no-dynamic-delete": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-for-in-array": "error",
+    "typescript/no-implied-eval": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-unnecessary-condition": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    "typescript/no-misused-spread": "error",
+    "eslint/func-style": [
+      "error",
+      "declaration",
+      { "allowArrowFunctions": true }
+    ],
+    "eslint/no-shadow": ["error", { "builtinGlobals": false }],
+    "eslint/no-console": ["warn", { "allow": ["error", "warn"] }],
+    "eslint/no-unneeded-ternary": "warn",
+    "eslint/use-isnan": "error",
+    "eslint/no-constant-binary-expression": "error",
+    "eslint/no-dupe-keys": "error",
+    "eslint/no-dupe-else-if": "error",
+    "eslint/no-fallthrough": "error",
+    "eslint/no-self-assign": "error",
+    "eslint/no-sparse-arrays": "error",
+    "eslint/no-undef": "error",
+    "eslint/no-unsafe-negation": "error",
+    "eslint/require-yield": "error",
+    "eslint/valid-typeof": "error",
+    "eslint/no-useless-assignment": "error",
+    "eslint/no-async-promise-executor": "error"
+  }
+}

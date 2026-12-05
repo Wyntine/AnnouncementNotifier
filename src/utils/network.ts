@@ -1,19 +1,20 @@
 import { Agent } from "undici";
+import { log } from "./log.ts";
 
 export const unreachableSites: string[] = [
   /*"etkinlikler.hacettepe.edu.tr"*/
 ];
 
+// Undici's request() is expected to return a promise-like here
 export async function fetchSchoolSitesWithTLSOff(url: string) {
   const urlData = new URL(url);
   const { origin, pathname: path } = urlData;
-
   // TODO: Reuse module-level Agent instances instead of creating new ones per call
   const insecureAgent = new Agent({ connect: { rejectUnauthorized: false } });
   const secureAgent = new Agent();
-  const requestData = { origin, path, method: "GET" };
+  const requestData = { method: "GET", origin, path };
 
-  console.log(`Fetching site "${url}"...`);
+  log(`Fetching site "${url}"...`);
   return origin.endsWith(".hacettepe.edu.tr")
     ? insecureAgent.request(requestData)
     : secureAgent.request(requestData);

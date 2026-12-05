@@ -2,8 +2,10 @@ import { existsSync, mkdirSync } from "node:fs";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { WebSocket, WebSocketServer } from "ws";
+import type { WebSocket } from "ws";
+import { WebSocketServer } from "ws";
 import { parse } from "yaml";
+import { logServer, logWebsocket } from "../utils/log.ts";
 import { Checker } from "./Checker.js";
 import { YamlDatabase } from "./YamlDatabase.ts";
 
@@ -12,8 +14,8 @@ const SCHEDULE_INTERVAL = 60 * 60 * 1000; // 1 hour
 export class AnnouncementServer {
   private httpServer: Server | null = null;
   private wss?: WebSocketServer;
-  private checker: Checker;
-  private database: YamlDatabase;
+  private readonly checker: Checker;
+  private readonly database: YamlDatabase;
   private intervalId: NodeJS.Timeout | null = null;
 
   constructor() {
@@ -22,7 +24,7 @@ export class AnnouncementServer {
     this.startAutoRefresh();
   }
 
-  public start(): Promise<void> {
+  public async start(): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
         const dbDir = join(".", "database");
@@ -35,8 +37,8 @@ export class AnnouncementServer {
         });
 
         this.wss = new WebSocketServer({
-          server: this.httpServer,
           path: "/events",
+          server: this.httpServer,
         });
 
         this.wss.on("connection", (ws: WebSocket) => {
@@ -44,10 +46,8 @@ export class AnnouncementServer {
         });
 
         this.httpServer.listen(3000, () => {
-          console.log("[Server] HTTP server listening on :3000");
-          console.log(
-            "[Server] WebSocket events endpoint at ws://localhost:3000/events",
-          );
+          logServer("HTTP server listening on :3000");
+          logServer("WebSocket events endpoint at ws://localhost:3000/events");
           resolve();
         });
 
@@ -63,7 +63,7 @@ export class AnnouncementServer {
     });
   }
 
-  public stop(): Promise<void> {
+  public async stop(): Promise<void> {
     return new Promise((resolve) => {
       if (this.intervalId) {
         clearInterval(this.intervalId);
@@ -84,30 +84,36 @@ export class AnnouncementServer {
     const url = new URL(req.url ?? "/", "http://localhost");
 
     switch (url.pathname) {
-      case "/health":
+      case "/health": {
         this.handleHealth(res);
         break;
+      }
 
-      case "/announcements":
+      case "/announcements": {
         this.handleGetAnnouncements(req, res);
         break;
+      }
 
-      case "/subscribe":
+      case "/subscribe": {
         this.handleSubscribe(res);
         break;
+      }
 
-      case "/unsubscribe":
+      case "/unsubscribe": {
         this.handleUnsubscribe(res);
         break;
+      }
 
-      case "/events":
+      case "/events": {
         res.writeHead(400);
         res.end("WebSocket endpoint");
         break;
+      }
 
-      default:
+      default: {
         res.writeHead(404);
         res.end("Not Found");
+      }
     }
   }
 
@@ -115,9 +121,9 @@ export class AnnouncementServer {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(
       JSON.stringify({
+        lastChecked: this.database.getLastChecked(),
         status: "ok",
         uptime: process.uptime(),
-        lastChecked: this.database.getLastChecked(),
       }),
     );
   }
@@ -127,17 +133,27 @@ export class AnnouncementServer {
     res: ServerResponse,
   ): void {
     const queryString = req.url?.split("?")[1] ?? "";
-    const urlParams = queryString
-      ? (parse(queryString) as Record<string, unknown>)
-      : {};
-    const parsers = Array.isArray(urlParams["parsers"])
-      ? (urlParams["parsers"] as string[])
+    const parsedParams: unknown = queryString ? parse(queryString) : null;
+    const urlParams: Record<string, unknown> =
+      typeof parsedParams === "object" &&
+      parsedParams !== null &&
+      !Array.isArray(parsedParams)
+        ? { ...parsedParams }
+        : {};
+    const rawParsers = urlParams["parsers"];
+    const parsers = Array.isArray(rawParsers)
+      ? rawParsers.filter(
+          (parser): parser is string => typeof parser === "string",
+        )
       : [];
-    const after = parseInt((urlParams["after"] as string) || "0", 10);
-
+    const rawAfter = urlParams["after"];
+    const after = Number.parseInt(
+      typeof rawAfter === "string" ? rawAfter : "0",
+      10,
+    );
     const announcements = this.database.getAnnouncements({
-      parsers: parsers.length ? parsers : [],
       after,
+      parsers: parsers.length > 0 ? parsers : [],
     });
 
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -167,27 +183,35 @@ export class AnnouncementServer {
 
     ws.on("message", (data: Buffer) => {
       try {
-        const message = JSON.parse(data.toString()) as Record<string, unknown>;
+        const parsedMessage: unknown = JSON.parse(data.toString());
+        const message: Record<string, unknown> =
+          typeof parsedMessage === "object" &&
+          parsedMessage !== null &&
+          !Array.isArray(parsedMessage)
+            ? { ...parsedMessage }
+            : {};
 
         if (message["type"] === "subscribe") {
-          subscribedParsers =
-            (message["parsers"] as string[] | undefined) ?? [];
-          console.log(
-            `[WebSocket] Client subscribed to: ${subscribedParsers.join(", ")}`,
-          );
+          const rawParsers = message["parsers"];
+          subscribedParsers = Array.isArray(rawParsers)
+            ? rawParsers.filter(
+                (parser): parser is string => typeof parser === "string",
+              )
+            : [];
+          logWebsocket(`Client subscribed to: ${subscribedParsers.join(", ")}`);
 
           const unread = this.database.getAnnouncements({
             parsers: subscribedParsers,
           });
           ws.send(
             JSON.stringify({
-              type: "sync",
               announcements: unread,
+              type: "sync",
             }),
           );
         } else if (message["type"] === "unsubscribe") {
           subscribedParsers = [];
-          console.log("[WebSocket] Client unsubscribed");
+          logWebsocket("Client unsubscribed");
         }
       } catch (error) {
         console.error("[WebSocket] Invalid message:", error);
@@ -195,7 +219,7 @@ export class AnnouncementServer {
     });
 
     ws.on("close", () => {
-      console.log("[WebSocket] Client disconnected");
+      logWebsocket("Client disconnected");
     });
 
     ws.on("error", (error: Error) => {
@@ -206,14 +230,14 @@ export class AnnouncementServer {
   private startAutoRefresh(): void {
     this.intervalId = setInterval(() => {
       void (async () => {
-        console.log(`[Server] Auto-refreshing announcements...`);
+        logServer("Auto-refreshing announcements...");
         try {
           const announcements = await this.checker.refresh();
           this.database.addAnnouncements(announcements);
           this.database.updateLastChecked();
           await this.database.save();
-          console.log(
-            `[Server] Refreshed ${announcements.length.toString()} announcements`,
+          logServer(
+            `Refreshed ${announcements.length.toString()} announcements`,
           );
 
           if (this.wss && this.wss.clients.size > 0) {
@@ -223,12 +247,12 @@ export class AnnouncementServer {
               try {
                 client.send(
                   JSON.stringify({
-                    type: "updates",
                     announcements: allAnnouncements,
+                    type: "updates",
                   }),
                 );
-              } catch (e) {
-                console.error("[Server] Failed to send updates:", e);
+              } catch (error) {
+                console.error("[Server] Failed to send updates:", error);
               }
             }
           }

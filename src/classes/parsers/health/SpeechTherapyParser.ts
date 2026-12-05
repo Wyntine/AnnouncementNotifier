@@ -35,10 +35,10 @@ export class SpeechTherapyParser extends Parser {
    * Plain filenames are resolved against the site root; the base implementation
    * would mistake a bare "*.pdf" for a full domain.
    */
-  public override addBaseSite<Link extends string | undefined>(
-    link: Link,
-  ): Link {
-    if (!link) return undefined as Link;
+  public override addBaseSite(link: string | undefined): string | undefined {
+    if (!link) {
+      return undefined;
+    }
 
     const trimmed = link.trim();
     let finalLink: string;
@@ -54,7 +54,7 @@ export class SpeechTherapyParser extends Parser {
       finalLink = `https://${this.baseSite}/${trimmed}`;
     }
 
-    return encodeLink(finalLink) as Link;
+    return encodeLink(finalLink);
   }
 
   public override parse(siteData: string, limit?: number) {
@@ -63,45 +63,55 @@ export class SpeechTherapyParser extends Parser {
 
     const announcements: ParsedAnnouncement[] = [];
 
-    $("#icerik_yazi p").each((_, p) => {
+    $("#icerik_yazi p").each((_element, p) => {
       // Skip paragraphs without a visible anchor (image banners, text updates).
       const anchors = $(p)
         .find("a")
         .filter(
-          (_, el) => $(el).text().trim().replaceAll(/\S/g, "").length > 0,
+          (_index, el) => $(el).text().trim().replaceAll(/\S/g, "").length > 0,
         );
-      if (anchors.length === 0) return;
+      if (anchors.length === 0) {
+        return;
+      }
 
       const date = parseDate($(p).find("span.tarih").first().text().trim());
-      if (date === undefined) return;
+      if (date === undefined) {
+        return;
+      }
 
       // Prefer an explicit headline (bold/underline text, or the anchor-wrapped
       // headline itself); fall back to the anchor text.
       const headline = $(p)
         .find("strong, u, b")
-        .filter((_, el) => $(el).text().trim().length >= 25)
+        .filter((_unused, el) => $(el).text().trim().length >= 25)
         .first()
         .text()
         .trim();
       const anchorText = anchors.first().text().trim();
       const title = normalizeNewlines(headline || anchorText).trim();
-      if (!title) return;
+      if (!title) {
+        return;
+      }
 
       const links = new Set<string>();
       $(p)
         .find("a")
-        .each((_, el) => {
+        .each((_linkIndex, el) => {
           const href = $(el).attr("href")?.trim().replaceAll("\n", " ");
-          if (!href) return;
+          if (!href) {
+            return;
+          }
           const resolved = this.addBaseSite(href);
-          if (resolved) links.add(resolved);
+          if (resolved) {
+            links.add(resolved);
+          }
         });
 
       const { links: regularLinks, files } = parseLinkByType([...links]);
 
       announcements.push({
-        title,
         date,
+        title,
         ...(files ? { files } : {}),
         ...(regularLinks ? { links: regularLinks } : {}),
       });
@@ -116,7 +126,9 @@ function parseDate(text: string): number | undefined {
   const match = /(\d{2})\.(\d{2})\.(\d{2})(?:\s+Saat:(\d{2}):(\d{2}))?/.exec(
     text,
   );
-  if (!match) return undefined;
+  if (!match) {
+    return undefined;
+  }
 
   const [, day, month, year, hour, minute] = match;
   const date = new Date(

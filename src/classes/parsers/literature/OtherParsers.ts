@@ -44,9 +44,9 @@ export class GermanLiteratureParser extends Parser {
 export class HistoryParser extends Parser {
   constructor() {
     super("lit-hist", "history.hacettepe.edu.tr", {
+      events: "/tr/duyurular/etkinlikler-5",
       general: "/tr/duyurular/duyurular-1",
       news: "/tr/duyurular/haberler-3",
-      events: "/tr/duyurular/etkinlikler-5",
     });
   }
 }
@@ -71,10 +71,10 @@ export class PhilosophyParser extends Parser {
 export class PsychologyParser extends Parser {
   constructor() {
     super("lit-psych", "psikoloji.hacettepe.edu.tr", {
-      general: "/tr/duyurular/genel-2",
-      undergrad: "/tr/duyurular/lisans-4",
-      postgrad: "/tr/duyurular/lisansustu-5",
       events: "/tr/duyurular/etkinlik-3",
+      general: "/tr/duyurular/genel-2",
+      postgrad: "/tr/duyurular/lisansustu-5",
+      undergrad: "/tr/duyurular/lisans-4",
     });
   }
 }
@@ -82,9 +82,9 @@ export class PsychologyParser extends Parser {
 export class TranslationAndInterpretingParser extends Parser {
   constructor() {
     super("lit-ti", "mtb.hacettepe.edu.tr", {
-      general: "/tr/duyurular/duyurular-1",
       activities: "/tr/duyurular/guncel_etkinlikler-5",
       exams: "/tr/duyurular/dersler_ve_sinavlar-3",
+      general: "/tr/duyurular/duyurular-1",
     });
   }
 }

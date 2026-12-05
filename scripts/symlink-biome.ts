@@ -62,11 +62,19 @@ if (!existsSync(targetDir)) {
 try {
   lstatSync(TARGET);
   unlinkSync(TARGET);
-} catch (err: unknown) {
-  if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+} catch (error: unknown) {
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    !("code" in error) ||
+    error.code !== "ENOENT"
+  ) {
+    throw error;
+  }
 }
 mkdirSync(targetDir, { recursive: true });
 
 symlinkSync(nixBiome, TARGET);
 
-console.log(`[symlink-biome] symlinked ${TARGET} -> ${nixBiome} (NixOS)`);
+// oxlint-disable-next-line eslint/no-console -- one-shot postinstall progress message
+console.info(`[symlink-biome] symlinked ${TARGET} -> ${nixBiome} (NixOS)`);

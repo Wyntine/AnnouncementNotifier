@@ -1,4 +1,5 @@
 import type { AnnouncementSchema } from "../types/announcements.ts";
+import { logChecker } from "../utils/log.ts";
 import { fetchSchoolSitesWithTLSOff, isRequestOk } from "../utils/network.ts";
 import type { Parser } from "./Parser.ts";
 import { collectAllParsers } from "./parsers/index.ts";
@@ -7,7 +8,7 @@ import { YamlDatabase } from "./YamlDatabase.ts";
 export class Checker {
   public parsers: Parser[];
   // TODO: Checker creates its own YamlDatabase instance just to wait for init; share the server's instance instead
-  private database = new YamlDatabase();
+  private readonly database = new YamlDatabase();
   private testModeLimit = 0;
 
   constructor() {
@@ -37,8 +38,8 @@ export class Checker {
 
     // TODO: Process parsers concurrently (with concurrency limit) instead of sequentially
     for (const parser of parsers) {
-      const sites = parser.sites;
-      const name = parser.name;
+      const { sites } = parser;
+      const { name } = parser;
 
       if (typeof sites === "string") {
         announcements.push(...(await this.runParser(parser, name, sites)));
@@ -61,12 +62,12 @@ export class Checker {
   ): Promise<AnnouncementSchema[]> {
     // TODO: Wrap fetch in try/catch; a single failing parser crashes the whole refresh
     const request = await fetchSchoolSitesWithTLSOff(
-      parser.addBaseSite(siteUrl),
+      parser.addBaseSite(siteUrl) ?? siteUrl,
     );
 
     if (!isRequestOk(request.statusCode)) {
       // TODO: Log error message
-      console.log("[Checker] Request failed");
+      logChecker("Request failed");
       return [];
     }
 

@@ -9,10 +9,10 @@ export class StatisticsParser extends Parser {
 export class ChemistryParser extends Parser {
   constructor() {
     super("sci-chem", "chem.hacettepe.edu.tr", {
-      student: "/tr/duyurular/ogrenci_duyurulari-15",
       general: "/tr/duyurular/genel_duyurular-10",
       schedule: "/tr/duyurular/ders_programlari_ve_sinav_takv-12",
       staff: "/tr/duyurular/personel_duyurulari-11",
+      student: "/tr/duyurular/ogrenci_duyurulari-15",
     });
   }
 }
@@ -20,8 +20,8 @@ export class ChemistryParser extends Parser {
 export class BiologyParser extends Parser {
   constructor() {
     super("sci-bio", "biology.hacettepe.edu.tr", {
-      general: "/tr/duyurular/duyuru-6",
       conference: "/tr/duyurular/konferans-16",
+      general: "/tr/duyurular/duyuru-6",
     });
   }
 }

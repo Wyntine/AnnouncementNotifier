@@ -19,7 +19,6 @@ export class AIParser extends Parser {
 
   public override parse(siteData: string) {
     const $ = load(siteData);
-
     const result = $(".news-list").extract({
       announcements: [
         {
@@ -60,10 +59,9 @@ export class AIParser extends Parser {
         },
       ],
     });
-
     const announcements = result.announcements.map((ann) => ({
-      title: ann.title ?? "",
       date: ann.date ?? 0,
+      title: ann.title ?? "",
       ...extractConditionally(ann, "description"),
       ...parseLinkByType(ann.links),
       ...extractConditionally(ann, "id"),

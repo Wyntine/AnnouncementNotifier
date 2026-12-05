@@ -24,8 +24,8 @@ export class GeomaticsEngineeringParser extends Parser {
   constructor() {
     super("eng-geo", "geomatik.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-4",
-      student: "/tr/duyurular/ogrenci_duyurulari-5",
       news: "/tr/duyurular/haberler_ve_etkinlikler-7",
+      student: "/tr/duyurular/ogrenci_duyurulari-5",
     });
   }
 }
@@ -66,8 +66,8 @@ export class MechanicalEngineeringParser extends Parser {
 export class NuclearEngineeringParser extends Parser {
   constructor() {
     super("eng-nuke", "nuke.hacettepe.edu.tr", {
-      general: "/tr/duyurular/duyurular-1",
       exams: "/tr/duyurular/ders_ve_sinav_duyurulari-13",
+      general: "/tr/duyurular/duyurular-1",
     });
   }
 }

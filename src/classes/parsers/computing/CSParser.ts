@@ -13,12 +13,12 @@ export class CSParser extends Parser {
 
   // TODO: Add HTML-like href functionality later.
   public override parse(siteData: string) {
-    const data = JSON.parse(siteData) as CSAPIAnnouncement[];
+    // oxlint-disable-next-line typescript/no-unsafe-assignment -- external API response; shape validated by usage
+    const data: CSAPIAnnouncement[] = JSON.parse(siteData);
     return data.map((ann) => {
       const { id, date, title, body } = ann;
       const $ = load(body);
       const t = load(title);
-
       const additionalData = $.extract({
         links: [
           {
@@ -27,14 +27,13 @@ export class CSParser extends Parser {
           },
         ],
       });
-
       const links = parseLinkByType(additionalData.links);
 
       return {
-        id,
         date: forceUTCTime(date.split(".").toReversed().join("-")).valueOf(),
-        title: t.text(),
         description: normalizeUnevenHTMLToArray($.text()),
+        id,
+        title: t.text(),
         ...links,
       };
     });

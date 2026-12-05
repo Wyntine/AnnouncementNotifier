@@ -14,12 +14,16 @@ export function isNixOS(): boolean {
     const id = /^ID=["']?([A-Za-z0-9_-]+)["']?$/m
       .exec(content)?.[1]
       ?.toLowerCase();
-    if (id === "nixos") return true;
+    if (id === "nixos") {
+      return true;
+    }
 
     const idLike = /^ID_LIKE=["']?([^"'\n]+)["']?$/m
       .exec(content)?.[1]
       ?.toLowerCase();
-    if (idLike?.split(/\s+/).includes("nixos")) return true;
+    if (idLike?.split(/\s+/).includes("nixos")) {
+      return true;
+    }
   } catch {
     // /etc/os-release unreadable/missing — fall through to no match
   }
@@ -42,10 +46,12 @@ export function commandPath(cmd: string): string | null {
     .join(":");
   const result = spawnSync("sh", ["-c", `command -v ${cmd}`], {
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
     env: { ...process.env, PATH: filtered },
+    stdio: ["ignore", "pipe", "ignore"],
   });
-  if (result.status !== 0) return null;
+  if (result.status !== 0) {
+    return null;
+  }
   const output = result.stdout.trim();
   return output.length > 0 ? output : null;
 }

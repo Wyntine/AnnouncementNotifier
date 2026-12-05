@@ -31,8 +31,8 @@ export class InteriorArchitectureParser extends Parser {
 export class PaintingParser extends Parser {
   constructor() {
     super("arts-paint", "resim.hacettepe.edu.tr", {
-      general: "/tr/duyurular/duyurular-1",
       events: "/tr/duyurular/etkinlik_haberleri-4",
+      general: "/tr/duyurular/duyurular-1",
     });
   }
 }

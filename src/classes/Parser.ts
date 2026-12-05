@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import type { ParsedAnnouncement } from "../types/announcements.ts";
+import { log, logParser } from "../utils/log.ts";
 import {
   fetchSchoolSitesWithTLSOff,
   isRequestOk,
@@ -68,22 +69,23 @@ export class Parser {
     $("style, script").remove();
 
     const result = $("tbody > tr")
-      .map((_, row) => {
+      .map((_row, row) => {
         const td = $(row).find("td").first();
         const anchor = td
           .find("a")
           .filter(
-            (_, el) => $(el).text().trim().replaceAll(/\S/g, "").length > 0,
+            (_unused, el) =>
+              $(el).text().trim().replaceAll(/\S/g, "").length > 0,
           )
           .first();
         // TODO: May remove .tarih if some sites don't have it.
         const date = td.find("span.tarih").first().text();
 
         return {
+          date: new Date(date).valueOf(),
           link: this.addBaseSite(
             anchor.attr("href")?.trim().replaceAll("\n", ""),
           ),
-          date: new Date(date).valueOf(),
           title: normalizeNewlines(anchor.text().trim()),
         };
       })
@@ -97,35 +99,33 @@ export class Parser {
       for (const { link, date, title } of finalResults) {
         if (!title || !Number.isFinite(date) || !link) {
           // TODO: Log error message
-          console.log("[Parser] Missing announcement data.");
-          console.log(`- title: ${title}`);
-          console.log(`- date: ${date.toString()}`);
-          console.log(`- link: ${link ?? ""}`);
+          logParser("Missing announcement data.");
+          log(`- title: ${title}`);
+          log(`- date: ${date.toString()}`);
+          log(`- link: ${link ?? ""}`);
           continue;
         }
 
         const isFile = isLinkAFile(link) || this.urlsAsFile.includes(link);
-
         const isParseable =
           link.startsWith(`https://${this.baseSite}`) && !isFile;
 
         if (isUnreachable(link)) {
           // TODO: Error log
-          console.log(`[Parser] Unreachable link detected: ${link}`);
+          logParser(`Unreachable link detected: ${link}`);
           continue;
         }
 
         // TODO: parseSubSite fetches every announcement link (N+1 requests); add caching/concurrency limit
-        const links = parseLinkByType(
-          !isParseable ? [link] : await this.parseSubSite(link),
-          this.urlsAsFile,
-        );
+        const subSiteLinks = isParseable
+          ? await this.parseSubSite(link)
+          : [link];
 
         announcements.push({
-          title,
           date,
-          ...links,
-          ...(!isParseable ? {} : { url: link }),
+          title,
+          ...parseLinkByType(subSiteLinks, this.urlsAsFile),
+          ...(isParseable ? { url: link } : {}),
         });
       }
 
@@ -139,7 +139,7 @@ export class Parser {
 
     if (!isRequestOk(response.statusCode)) {
       // TODO: Log error message
-      console.log("[Parser] Request failed");
+      logParser("Request failed");
       return [];
     }
 
@@ -162,15 +162,17 @@ export class Parser {
     body: { bytes: () => Promise<Uint8Array> };
   }): Promise<string> {
     const bytes = await response.body.bytes();
-    return new TextDecoder(this.siteEncoding ?? "utf-8").decode(bytes);
+    return new TextDecoder(this.siteEncoding ?? "utf8").decode(bytes);
   }
 
   /**
    * Changes the link to ensure that the link starts with "https://"
    * and if it's a relative path, adds the base site URL.
    */
-  public addBaseSite<Link extends string | undefined>(link: Link): Link {
-    if (!link) return undefined as Link;
+  public addBaseSite(link: string | undefined): string | undefined {
+    if (!link) {
+      return undefined;
+    }
 
     // mailto: and tel: are URI schemes, not site paths; keep them intact.
     if (link.startsWith("mailto:") || link.startsWith("tel:")) {
@@ -190,7 +192,7 @@ export class Parser {
             ? `https://${link}`
             : `https://${this.baseSite}/${link}`;
 
-    return (finalLink ? encodeLink(finalLink) : undefined) as Link;
+    return finalLink ? encodeLink(finalLink) : undefined;
   }
 }
 
