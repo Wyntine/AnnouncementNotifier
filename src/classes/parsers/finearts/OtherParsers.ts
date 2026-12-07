@@ -6,12 +6,6 @@ export class FineArtsParser extends Parser {
   }
 }
 
-export class FineArtsInstituteParser extends Parser {
-  constructor() {
-    super("arts-inst", "gse.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");
-  }
-}
-
 export class GraphicDesignParser extends Parser {
   constructor() {
     super("arts-graph", "grafik.hacettepe.edu.tr", "/tr/duyurular/duyurular-1");

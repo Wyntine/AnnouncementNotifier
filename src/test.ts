@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 
 const ANNOUNCEMENTS_PER_PARSER = 20;
 
-const checkedParsers = [parsers.finearts.FineArtsInstituteParser]
+const checkedParsers = [parsers.science.ActuarialSciencesParser]
   .flatMap<new () => Parser>((parser) =>
     typeof parser === "function" ? parser : Object.values(parser),
   )

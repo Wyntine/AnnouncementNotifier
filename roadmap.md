@@ -141,7 +141,7 @@
 - [ ] [**Science**](https://fenfakultesi.hacettepe.edu.tr/duyurular)
   - Has a Supabase API for fetching announcements.
   - TODO: add an .env system
-  - [ ] [**Actuarial Science**](https://www.aktuerya.hacettepe.edu.tr)
+  - [x] [**Actuarial Science**](https://aktuerya.hacettepe.edu.tr)
   - [x] [**Statistics**](https://stat.hacettepe.edu.tr/tr/duyurular/duyurular-1)
   - [x] [**Chemistry**](https://chem.hacettepe.edu.tr)
     - [x] [_Student_](https://chem.hacettepe.edu.tr/tr/duyurular/ogrenci_duyurulari-15)
@@ -286,12 +286,35 @@
   - [x] [_Events_](https://tip.hacettepe.edu.tr/tr/duyurular/etkinlik-27)
   - [x] [_General_](https://tip.hacettepe.edu.tr/tr/duyurular/genel_duyuru-5)
 
+## Institute, conservatory and administrative unit sites
+
+- [x] [**Informatics Institute**](https://bilisim.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_General_](https://bilisim.hacettepe.edu.tr/tr/duyurular/duyurular-1)
+- [x] [**Educational Sciences Institute**](https://egitimbilimlerienstitusu.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_General_](https://egitimbilimlerienstitusu.hacettepe.edu.tr/tr/duyurular/duyurular-1)
+- [x] [**Nuclear Sciences Institute**](https://nbe.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_General_](https://nbe.hacettepe.edu.tr/tr/duyurular/genel_duyurular-1)
+  - [ ] [_Other_](https://nbe.hacettepe.edu.tr/tr/duyurular/diger_duyurular-3)
+  - [x] [_Webinars_](https://nbe.hacettepe.edu.tr/tr/duyurular/webinar_duyurulari_-5)
+- [x] [**Ankara State Conservatory**](https://adk.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_Achievements and Awards_](https://adk.hacettepe.edu.tr/tr/duyurular/basari_odul-14)
+  - [x] [_Concerts_](https://adk.hacettepe.edu.tr/tr/duyurular/konserler-5)
+  - [x] [_Exams_](https://adk.hacettepe.edu.tr/tr/duyurular/sinav_duyurulari-10)
+  - [x] [_Other_](https://adk.hacettepe.edu.tr/tr/duyurular/diger-15)
+  - [x] [_Performing Arts_](https://adk.hacettepe.edu.tr/tr/duyurular/sahne_sanatlari-11)
+  - [x] [_Seminars and Symposia_](https://adk.hacettepe.edu.tr/tr/duyurular/seminersempozyum-32)
+  - [x] [_Master Classes_](https://adk.hacettepe.edu.tr/tr/duyurular/ustalik_siniflari-19)
+  - [x] [_Competitions_](https://adk.hacettepe.edu.tr/tr/duyurular/yarismalar-29)
+- [x] [**Student Information Directorate**](https://oidb.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_Current_](https://oidb.hacettepe.edu.tr/tr/duyurular/guncel_duyurular-1)
+  - [ ] [_Archive_](https://oidb.hacettepe.edu.tr/tr/duyurular/arsiv-4)
+- [x] [**Medical Education Information Office**](https://medinfo.hacettepe.edu.tr/tr/duyurular)
+  - [x] [_General_](https://medinfo.hacettepe.edu.tr/tr/duyurular/duyurular-1)
+
 ## Remaining
 
-- <https://universitem.hacettepe.edu.tr/ankara-devlet-konservatuvari/>
-- <http://aem.hacettepe.edu.tr/>
-- <https://universitem.hacettepe.edu.tr/yabanci-diller-yuksekokulu/>
-- <https://universitem.hacettepe.edu.tr/hacettepe-aso-1-osb-meslek-yuksekokulu/>
-- <https://universitem.hacettepe.edu.tr/baskent-osb-teknik-bilimler-meslek-yuksekokulu/>
-- <https://universitem.hacettepe.edu.tr/saglik-hizmetleri-meslek-yuksekokulu/>
-- <https://universitem.hacettepe.edu.tr/sosyal-bilimler-meslek-yuksekokulu/>
+- <https://universitem.hacettepe.edu.tr/yabanci-diller-yuksekokulu>
+- <https://universitem.hacettepe.edu.tr/hacettepe-aso-1-osb-meslek-yuksekokulu>
+- <https://universitem.hacettepe.edu.tr/baskent-osb-teknik-bilimler-meslek-yuksekokulu>
+- <https://universitem.hacettepe.edu.tr/saglik-hizmetleri-meslek-yuksekokulu>
+- <https://universitem.hacettepe.edu.tr/sosyal-bilimler-meslek-yuksekokulu>
