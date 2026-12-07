@@ -1,8 +1,8 @@
-import { Parser } from "../../Parser.ts";
 import { load } from "cheerio";
 import type { ParsedAnnouncement } from "../../../types/announcements.ts";
 import { logParser } from "../../../utils/log.ts";
 import { normalizeNewlines, parseLinkByType } from "../../../utils/string.ts";
+import { Parser } from "../../Parser.ts";
 
 const monthNames: Record<string, number> = {
   ocak: 0,

@@ -14,7 +14,7 @@
     "lint": "run-s typeCheck oxlint format",
     "oxlint": "oxlint --fix --type-aware --deny-warnings ./src ./scripts",
     "typeCheck": "tsc --noEmit && tsc --noEmit -p ./scripts/tsconfig.json",
-    "format": "biome format --write .",
+    "format": "biome check --write .",
     "postinstall": "tsx scripts/symlink-biome.ts"
   },
   "keywords": [

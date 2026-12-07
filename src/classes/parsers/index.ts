@@ -2,8 +2,8 @@ import type { Parser } from "../Parser.ts";
 
 import * as administrative from "./administrative/index.ts";
 import * as administrativeSciences from "./administrative-sciences/index.ts";
-import * as computing from "./computing/index.ts";
 import { ConservatoryParser } from "./ConservatoryParser.ts";
+import * as computing from "./computing/index.ts";
 import { DentistryParser } from "./DentistryParser.ts";
 import * as education from "./education/index.ts";
 import * as engineering from "./engineering/index.ts";
@@ -24,8 +24,8 @@ import * as sportssciences from "./sportssciences/index.ts";
 export {
   administrative,
   administrativeSciences,
-  computing,
   ConservatoryParser,
+  computing,
   DentistryParser,
   education,
   engineering,

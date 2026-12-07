@@ -1,9 +1,9 @@
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Checker } from "./classes/Checker.ts";
 import type { Parser } from "./classes/Parser.ts";
 import * as parsers from "./classes/parsers/index.ts";
 import { log } from "./utils/log.ts";
-import { existsSync } from "node:fs";
 
 const ANNOUNCEMENTS_PER_PARSER = 20;
 
