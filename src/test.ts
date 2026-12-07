@@ -1,11 +1,13 @@
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { Checker } from "./classes/Checker.ts";
 import type { Parser } from "./classes/Parser.ts";
 import * as parsers from "./classes/parsers/index.ts";
 import { log } from "./utils/log.ts";
+import { existsSync } from "node:fs";
 
-const ANNOUNCEMENTS_PER_PARSER = 5;
-const checkedParsers = [parsers.SKSDBParser]
+const ANNOUNCEMENTS_PER_PARSER = 20;
+
+const checkedParsers = [parsers.finearts.FineArtsInstituteParser]
   .flatMap<new () => Parser>((parser) =>
     typeof parser === "function" ? parser : Object.values(parser),
   )
@@ -20,6 +22,10 @@ const parserData = await checker.fetchParsers({
   parsers: checkedParsers,
 });
 const time = new Date();
+
+if (!existsSync("./test")) {
+  await mkdir("./test");
+}
 
 await writeFile(
   `./test/test-${time.toLocaleDateString("tr").split(".").toReversed().join(".")}-${time.toLocaleTimeString("tr")}.json`,

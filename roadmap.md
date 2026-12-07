@@ -157,6 +157,7 @@
   - [x] [_News_](https://ftrfakulte.hacettepe.edu.tr/tr/duyurular/haberler-3)
   - [x] [_Events_](https://ftrfakulte.hacettepe.edu.tr/tr/duyurular/etkinlikler-5)
 - [x] [**Fine Arts**](https://gsf.hacettepe.edu.tr/tr/duyurular/duyurular-1)
+  - [x] [**Fine Arts Institute**](https://gse.hacettepe.edu.tr/tr/duyurular/duyurular-1)
   - [x] [**Graphic Design**](https://grafik.hacettepe.edu.tr/tr/duyurular/duyurular-1)
   - [x] [**Sculpture**](https://heykel.hacettepe.edu.tr/tr/duyurular/duyurular-1)
   - [x] [**Interior Architecture**](https://ict.hacettepe.edu.tr)
