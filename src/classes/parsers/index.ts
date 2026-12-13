@@ -2,6 +2,7 @@ import type { Parser } from "../Parser.ts";
 
 import * as administrative from "./administrative/index.ts";
 import * as administrativeSciences from "./administrative-sciences/index.ts";
+import * as architecture from "./architecture/index.ts";
 import { ConservatoryParser } from "./ConservatoryParser.ts";
 import * as computing from "./computing/index.ts";
 import { DentistryParser } from "./DentistryParser.ts";
@@ -24,6 +25,7 @@ import * as sportssciences from "./sportssciences/index.ts";
 export {
   administrative,
   administrativeSciences,
+  architecture,
   ConservatoryParser,
   computing,
   DentistryParser,
@@ -59,6 +61,7 @@ export function collectAllParsers(): Parser[] {
     allParserConstructors = [
       administrative,
       administrativeSciences,
+      architecture,
       computing,
       education,
       engineering,

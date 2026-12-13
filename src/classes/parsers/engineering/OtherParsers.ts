@@ -12,6 +12,18 @@ export class EngineeringParser extends Parser {
   }
 }
 
+export class CivilEngineeringParser extends Parser {
+  constructor() {
+    // The site has no Turkish version; categories are English-only.
+    super("eng-ce", "ce.hacettepe.edu.tr", {
+      undergrad: "/en/announcements/undergraduate-9",
+      graduate: "/en/announcements/graduate-10",
+      construction: "/en/announcements/yapi_isleri_teknolojileri-13",
+      other: "/en/announcements/butun_katagoriler-15",
+    });
+  }
+}
+
 export class EnvironmentalEngineeringParser extends Parser {
   constructor() {
     super("eng-env", "cevre.hacettepe.edu.tr", {

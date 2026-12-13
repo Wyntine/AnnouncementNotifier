@@ -215,17 +215,17 @@
   - Uses PHP, stores announcements in `/pdata/index.php?page_id=xxx`
   - Also has English announcements but on different pages
   - `page_id=148` has current ones, `page_id=149` has archived ones
-- [ ] [**Architecture Faculty**](https://mimarlikfakultesi.hacettepe.edu.tr)
+- [x] [**Architecture Faculty**](https://mimarlikfakultesi.hacettepe.edu.tr)
   - May have same announcements as architecture department but I'll add this faculty to prevent missed announcements.
   - Has fully implemented English site
-  - [ ] [_Events_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/mesleki_destekli_etkinlik-7)
-  - [ ] [_Staff_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/personel_duyurulari-10)
-  - [ ] [_Competition_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/kutlama_ve_taziye_duyurulari-23)
-  - [ ] [_Celebration_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/yarisma-25)
-  - [ ] [_Student_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/ogrenci_duyurulari_burslar-32)
-  - [ ] [**Architecture**](https://architecture.hacettepe.edu.tr/tr/duyurular/duyurular-1)
-- [ ] [**Engineering**](https://muhfak.hacettepe.edu.tr)
-  - TODO: Look at this. Generic parser may be broken on this site.
+  - [x] [_Events_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/mesleki_destekli_etkinlik-7)
+  - [x] [_Staff_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/personel_duyurulari-10)
+  - [x] [_Celebration_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/kutlama_ve_taziye_duyurulari-23)
+  - [x] [_Competition_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/yarisma-25)
+  - [x] [_Student_](https://mimarlikfakultesi.hacettepe.edu.tr/tr/duyurular/ogrenci_duyurulari_burslar-32)
+  - [x] [**Architecture**](https://architecture.hacettepe.edu.tr/tr/duyurular/duyurular-1)
+- [x] [**Engineering**](https://muhfak.hacettepe.edu.tr)
+  - [x] [_General_](https://muhfak.hacettepe.edu.tr/tr/duyurular)
   - [x] [_Student_](https://muhfak.hacettepe.edu.tr/tr/duyurular/ogrenci_duyurulari-11)
   - [x] [_Staff_](https://muhfak.hacettepe.edu.tr/tr/duyurular/personel_duyurulari-21)
   - [x] [_Events_](https://muhfak.hacettepe.edu.tr/tr/duyurular/haberler-25)
@@ -245,13 +245,12 @@
     - [x] [_Student_](https://geomatik.hacettepe.edu.tr/tr/duyurular/ogrenci_duyurulari-5)
     - [x] [_News/Events_](https://geomatik.hacettepe.edu.tr/tr/duyurular/haberler_ve_etkinlikler-7)
   - [x] [**Food Engineering**](https://food.hacettepe.edu.tr/tr/duyurular/guncel_duyurular-6)
-  - [ ] [**Civil Engineering**](https://ce.hacettepe.edu.tr/)
+  - [x] [**Civil Engineering**](https://ce.hacettepe.edu.tr/)
     - **Note**: This site does not have a Turkish version
-    - [ ] [_Undergraduate_](https://ce.hacettepe.edu.tr/en/announcements/undergraduate-9)
-    - [ ] [_Graduate_](https://ce.hacettepe.edu.tr/en/announcements/graduate-10)
-    - [ ] [_Unknown_](https://ce.hacettepe.edu.tr/en/announcements/yapi_isleri_teknolojileri-13)
-      - Find a better name for this
-    - [ ] [_Other_](https://ce.hacettepe.edu.tr/en/announcements/butun_katagoriler-15)
+    - [x] [_Undergraduate_](https://ce.hacettepe.edu.tr/en/announcements/undergraduate-9)
+    - [x] [_Graduate_](https://ce.hacettepe.edu.tr/en/announcements/graduate-10)
+    - [x] [_Construction_](https://ce.hacettepe.edu.tr/en/announcements/yapi_isleri_teknolojileri-13)
+    - [x] [_Other_](https://ce.hacettepe.edu.tr/en/announcements/butun_katagoriler-15)
   - [ ] [**Geological Engineering**](https://jeomuh.hacettepe.edu.tr/)
     - Has current annnouncements in the main page but it's a bit confusing. Will look deeper later.
   - [ ] [**Hydrogeological Engineering**](https://hidro.hacettepe.edu.tr/)
