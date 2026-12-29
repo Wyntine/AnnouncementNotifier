@@ -40,8 +40,12 @@ export class AnnouncementServer {
   private timerId: NodeJS.Timeout | null = null;
   private nextRefreshAt = 0;
   private isRefreshing = false;
-  /** Memoized /api/parsers payload; the hierarchy is fixed for the process lifetime. */
-  private parsersCache: { etag: string; body: string } | null = null;
+  /**
+   * Memoized /api/parsers payload, keyed by a hash of the current parser
+   * list; the tree rebuilds whenever the registered parsers change.
+   */
+  private parsersCache: { key: string; etag: string; body: string } | null =
+    null;
 
   constructor() {
     this.database = new SqlDatabase();
@@ -175,13 +179,29 @@ export class AnnouncementServer {
   }
 
   /**
-   * The parser hierarchy never changes within a process, so it is built
-   * once and revalidated with a content-hash ETag.
+   * The parser hierarchy is built from the registered parser list; the
+   * cache is keyed by a hash of that list, so a changed registry rebuilds
+   * the tree instead of serving a stale payload.
    */
   private getParsersResponse(): { etag: string; body: string } {
-    if (!this.parsersCache) {
-      const body = JSON.stringify(buildParserHierarchy(this.checker.parsers));
-      this.parsersCache = { etag: `W/"${hashString(body)}"`, body };
+    const key = hashString(
+      JSON.stringify(
+        this.checker.parsers.map((parser) => ({
+          name: parser.name,
+          baseSite: parser.baseSite,
+          sites: parser.sites,
+        })),
+      ),
+    );
+    if (!this.parsersCache || this.parsersCache.key !== key) {
+      const body = JSON.stringify({
+        tree: buildParserHierarchy(this.checker.parsers),
+      });
+      this.parsersCache = {
+        key,
+        etag: `W/"${hashString(body)}"`,
+        body,
+      };
     }
     return this.parsersCache;
   }

@@ -1,7 +1,7 @@
 import type {
   AnnouncementsResponse,
-  ApiParser,
   HealthResponse,
+  ParsersResponse,
 } from "../../../types/api.ts";
 
 const BASE = "/api";
@@ -20,8 +20,8 @@ export function fetchHealth(): Promise<HealthResponse> {
   return getJson<HealthResponse>("/health");
 }
 
-export function fetchParsers(): Promise<ApiParser[]> {
-  return getJson<ApiParser[]>("/parsers");
+export function fetchParsers(): Promise<ParsersResponse> {
+  return getJson<ParsersResponse>("/parsers");
 }
 
 export function fetchAnnouncements(params: {

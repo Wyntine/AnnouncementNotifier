@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
-import type { ApiCategory } from "../../../types/api.ts";
+import FilterNode from "./lib/FilterNode.svelte";
 import Icon, { type IconName } from "./lib/Icon.svelte";
 import {
   requestNotificationPermission,
@@ -23,8 +23,8 @@ let searchDraft = $state("");
 let expandedFiles = $state(new Set<string>());
 /** Keys of announcements whose link list is expanded. */
 let expandedLinks = $state(new Set<string>());
-/** Departments whose category drop-down is open in the filter panel. */
-let expandedDepartments = $state(new Set<string>());
+/** Nodes whose drop-down is open in the filter panel. */
+let expandedNodes = $state(new Set<string>());
 /** Max attachment pills shown inline before the "+N" overflow button. */
 const MAX_VISIBLE_FILES = 3;
 
@@ -121,7 +121,7 @@ async function onNotificationsToggle(event: Event): Promise<void> {
 }
 
 function formatDate(date: number): string {
-  return new Date(date).toLocaleString();
+  return new Date(date).toLocaleString(store.locale);
 }
 
 function announcementLink(announcement: {
@@ -159,14 +159,14 @@ function toggleLinks(key: string): void {
   expandedLinks = next;
 }
 
-function toggleDepartmentExpanded(name: string): void {
-  const next = new Set(expandedDepartments);
+function toggleNodeExpanded(name: string): void {
+  const next = new Set(expandedNodes);
   if (next.has(name)) {
     next.delete(name);
   } else {
     next.add(name);
   }
-  expandedDepartments = next;
+  expandedNodes = next;
 }
 
 /** Links not already used as the title's href. */
@@ -177,19 +177,6 @@ function extraLinks(announcement: {
   const titleLink = announcementLink(announcement);
   const links = announcement.links ?? [];
   return titleLink ? links.filter((link) => link !== titleLink) : links;
-}
-
-/** The filter category matching an announcement's parser name, if any. */
-function categoryFor(parserName: string): ApiCategory | undefined {
-  for (const parser of store.parsers) {
-    const category = parser.categories.find(
-      (candidate) => candidate.name === parserName,
-    );
-    if (category) {
-      return category;
-    }
-  }
-  return undefined;
 }
 
 /** Full link for display, percent-decoded; mailto:/tel: schemes hidden. */
@@ -237,67 +224,16 @@ function fileName(url: string): string {
         <Icon name="close" />
       </button>
     </div>
-    {#if store.parsers.length === 0}
+    {#if store.tree.length === 0}
       <p class="muted">Loading parsers…</p>
     {:else}
       <ul class="departments">
-        {#each store.parsers as parser (parser.name)}
-          <li>
-            <div class="department-row">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={parser.categories.length > 0 &&
-                    parser.categories.every((category) =>
-                      store.selectedCategories.has(category.name),
-                    )}
-                  onchange={() => store.toggleDepartment(parser)}
-                />
-                {#if parser.categories.length === 1}
-                  <a
-                    href={parser.categories[0].url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {parser.label}
-                  </a>
-                {:else}
-                  {parser.label}
-                {/if}
-              </label>
-              {#if parser.categories.length > 1}
-                <button
-                  type="button"
-                  class="department-caret"
-                  aria-expanded={expandedDepartments.has(parser.name)}
-                  aria-label={expandedDepartments.has(parser.name)
-                    ? `Collapse ${parser.label} categories`
-                    : `Expand ${parser.label} categories`}
-                  onclick={() => toggleDepartmentExpanded(parser.name)}
-                >
-                  <Icon name="chevron-down" size={16} strokeWidth={2.4} />
-                </button>
-              {/if}
-            </div>
-            {#if parser.categories.length > 1 && expandedDepartments.has(parser.name)}
-              <ul class="categories">
-                {#each parser.categories as category (category.name)}
-                  <li>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={store.selectedCategories.has(category.name)}
-                        onchange={() => store.toggleCategory(category.name)}
-                      />
-                      <a href={category.url} target="_blank" rel="noreferrer">
-                        {category.label}
-                      </a>
-                    </label>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </li>
+        {#each store.filterTree as node (node.name)}
+          <FilterNode
+            {node}
+            expanded={expandedNodes}
+            onToggle={toggleNodeExpanded}
+          />
         {/each}
       </ul>
     {/if}
@@ -318,7 +254,7 @@ function fileName(url: string): string {
     </div>
     <p class="muted filter-hint">
       {store.notifyCategories.size > 0
-        ? `Notifications use the saved filter (${store.notifyCategories.size.toString()} categories).`
+        ? `Notifications use the saved filter (${store.notifyCategories.size.toString()} ${store.notifyCategories.size === 1 ? "category" : "categories"}).`
         : "No notification filter saved — all announcements notify."}
     </p>
   </section>
@@ -359,6 +295,25 @@ function fileName(url: string): string {
           onclick={() => (settingsOpen = false)}
         ></div>
         <div class="settings-menu" role="dialog" aria-label="Settings">
+          <section>
+            <h3>Language</h3>
+            <div class="theme-options">
+              <button
+                type="button"
+                aria-pressed={store.lang === "tr"}
+                onclick={() => store.setLang("tr")}
+              >
+                Türkçe
+              </button>
+              <button
+                type="button"
+                aria-pressed={store.lang === "en"}
+                onclick={() => store.setLang("en")}
+              >
+                English
+              </button>
+            </div>
+          </section>
           <section>
             <h3>Theme</h3>
             <div class="theme-options">
@@ -436,18 +391,18 @@ function fileName(url: string): string {
             {/if}
           </div>
           <div class="announcement-meta">
-            {#if categoryFor(announcement.parser)}
+            {#if store.categoryMeta(announcement.parser).href}
               <a
                 class="parser"
-                href={categoryFor(announcement.parser)?.url}
+                href={store.categoryMeta(announcement.parser).href}
                 target="_blank"
                 rel="noreferrer"
               >
-                {announcement.parser}
+                {store.categoryMeta(announcement.parser).text}
               </a>
             {:else}
               <span class="parser">
-                {store.parserMap.get(announcement.parser)?.label ?? announcement.parser}
+                {store.categoryMeta(announcement.parser).text}
               </span>
             {/if}
             <span>{formatDate(announcement.date)}</span>
@@ -851,48 +806,6 @@ function fileName(url: string): string {
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
-  }
-
-  .department-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  /* Long department names wrap instead of widening the list. */
-  .department-row label {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .department-caret {
-    display: inline-flex;
-    align-items: center;
-    border: none;
-    background: none;
-    color: var(--text);
-    padding: 0.1rem 0.3rem;
-    transition: transform 0.15s ease;
-    transform: rotate(-90deg);
-  }
-
-  .department-caret[aria-expanded="true"] {
-    transform: rotate(0deg);
-  }
-
-  .categories {
-    list-style: none;
-    margin: 0.35rem 0 0.5rem 1.5rem;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    font-size: 0.9rem;
-  }
-
-  .categories label {
-    overflow-wrap: anywhere;
   }
 
   .search {

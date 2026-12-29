@@ -1,12 +1,24 @@
 import type { AnnouncementSchema } from "../../../types/announcements.ts";
-import type { ApiParser } from "../../../types/api.ts";
+import type { ApiCategory, ApiNode } from "../../../types/api.ts";
 import { fetchAnnouncements, fetchParsers } from "./api.ts";
 
 const READ_KEY = "announcer:read-ids";
 const NOTIFY_KEY = "announcer:notify-categories";
 const FIRST_LOGIN_KEY = "announcer:first-login";
 const NOTIFICATIONS_ENABLED_KEY = "announcer:notifications-enabled";
+const LANG_KEY = "announcer:lang";
 const MAX_READ_IDS = 2000;
+
+/** The two languages the hierarchy labels are provided in. */
+export type Lang = "tr" | "en";
+
+function loadLang(): Lang {
+  try {
+    return localStorage.getItem(LANG_KEY) === "en" ? "en" : "tr";
+  } catch {
+    return "tr";
+  }
+}
 
 function loadReadIds(): Set<string> {
   return loadStringSet(READ_KEY);
@@ -73,7 +85,10 @@ function persistReadIds(ids: Set<string>): void {
 }
 
 class AppStore {
-  parsers = $state<ApiParser[]>([]);
+  /** Parser hierarchy tree served by /api/parsers. */
+  tree = $state<ApiNode[]>([]);
+  /** Active display language for hierarchy labels. */
+  lang = $state<Lang>(loadLang());
   /** Persisted filter deciding which announcements trigger notifications. */
   notifyCategories = $state<Set<string>>(initialNotifyCategories);
   /** Ephemeral view filter; seeded from the notification filter on load. */
@@ -91,13 +106,69 @@ class AppStore {
   /** In-app mute switch for notifications, independent of browser permission. */
   notificationsEnabled = $state(loadNotificationsEnabled());
 
-  /** Parser name -> parser entry, for label lookups and category filtering. */
-  parserMap = $derived.by(() => {
-    const map = new Map<string, ApiParser>();
-    for (const parser of this.parsers) {
-      map.set(parser.name, parser);
-    }
+  /** BCP-47 locale for date formatting in the active language. */
+  get locale(): string {
+    return this.lang === "tr" ? "tr-TR" : "en-GB";
+  }
+
+  /** Node name -> node, for label lookups and card rendering. */
+  nodeMap = $derived.by(() => {
+    const map = new Map<string, ApiNode>();
+    const visit = (nodes: ApiNode[]): void => {
+      for (const node of nodes) {
+        map.set(node.name, node);
+        visit(node.children);
+      }
+    };
+    visit(this.tree);
     return map;
+  });
+
+  /** Names of nodes that are parsers (announcement `parser` field values). */
+  parserNames = $derived.by(() => {
+    const names = new Set<string>();
+    for (const node of this.nodeMap.values()) {
+      if (node.isParser) {
+        names.add(node.name);
+      }
+    }
+    return names;
+  });
+
+  /** Category name -> its owning parser node and the category itself. */
+  categoryMap = $derived.by(() => {
+    const map = new Map<string, { parent: ApiNode; category: ApiCategory }>();
+    const visit = (nodes: ApiNode[]): void => {
+      for (const node of nodes) {
+        for (const category of node.categories) {
+          map.set(category.name, { parent: node, category });
+        }
+        visit(node.children);
+      }
+    };
+    visit(this.tree);
+    return map;
+  });
+
+  /**
+   * The tree sorted for rendering: children alphabetically by the active
+   * language's label at every level.
+   */
+  filterTree = $derived.by(() => {
+    const compare = (a: ApiNode, b: ApiNode): number =>
+      a.label[this.lang].localeCompare(b.label[this.lang], undefined, {
+        sensitivity: "base",
+      });
+    const sortNode = (node: ApiNode): ApiNode => ({
+      ...node,
+      categories: node.categories.toSorted((a, b) =>
+        a.label[this.lang].localeCompare(b.label[this.lang], undefined, {
+          sensitivity: "base",
+        }),
+      ),
+      children: node.children.toSorted(compare).map(sortNode),
+    });
+    return this.tree.toSorted(compare).map(sortNode);
   });
 
   /** Announcements after the client-side category filter is applied. */
@@ -129,14 +200,8 @@ class AppStore {
 
   async loadParsers(): Promise<void> {
     try {
-      const parsers = await fetchParsers();
-      const compare = (a: { label: string }, b: { label: string }): number =>
-        a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
-      parsers.sort(compare);
-      for (const parser of parsers) {
-        parser.categories.sort(compare);
-      }
-      this.parsers = parsers;
+      const response = await fetchParsers();
+      this.tree = response.tree;
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error);
     }
@@ -170,9 +235,9 @@ class AppStore {
 
   hasMore = $derived(this.announcements.length < this.total);
 
-  /** Selects or deselects every category of a department at once. */
-  toggleDepartment(parser: ApiParser): void {
-    const names = parser.categories.map((category) => category.name);
+  /** Selects or deselects every category of a parser node at once. */
+  toggleDepartment(node: ApiNode): void {
+    const names = node.categories.map((category) => category.name);
     const allSelected = names.every((name) =>
       this.selectedCategories.has(name),
     );
@@ -257,6 +322,43 @@ class AppStore {
     } catch {
       // Storage unavailable; the switch stays session-only.
     }
+  }
+
+  /** Persists the display language for hierarchy labels. */
+  setLang(lang: Lang): void {
+    this.lang = lang;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Storage unavailable; the choice stays session-only.
+    }
+  }
+
+  /**
+   * Card meta for an announcement's parser field: "<parser> (<category>)"
+   * for category announcements, the parser label otherwise, with the link
+   * the card embeds.
+   */
+  categoryMeta(parserName: string): { text: string; href: string } {
+    const node = this.nodeMap.get(parserName);
+    if (node?.isParser) {
+      return {
+        text: node.label[this.lang],
+        href: node.url ?? node.categories[0]?.url ?? "",
+      };
+    }
+    const entry = this.categoryMap.get(parserName);
+    if (entry) {
+      const { parent, category } = entry;
+      return {
+        text:
+          category.name === parent.name
+            ? parent.label[this.lang]
+            : `${parent.label[this.lang]} (${category.label[this.lang]})`,
+        href: category.url,
+      };
+    }
+    return { text: parserName, href: "" };
   }
 }
 

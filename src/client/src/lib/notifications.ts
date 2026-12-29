@@ -70,9 +70,8 @@ function notify(items: AnnouncementSchema[]): void {
   }
 
   for (const item of items.slice(0, 3)) {
-    const parser = store.parserMap.get(item.parser);
     new Notification(item.title, {
-      body: `${parser?.label ?? item.parser} · ${new Date(item.date).toLocaleString()}`,
+      body: `${store.categoryMeta(item.parser).text} · ${new Date(item.date).toLocaleString(store.locale)}`,
       icon: "/icon.svg",
       ...(item.id ? { tag: item.id } : {}),
     });

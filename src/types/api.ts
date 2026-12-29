@@ -1,22 +1,40 @@
 import type { AnnouncementSchema } from "./announcements.ts";
 
+/** A display name in both supported languages. */
+export type BilingualLabel = {
+  tr: string;
+  en: string;
+};
+
 /** A single announcement category inside a parser's department. */
 export type ApiCategory = {
   name: string;
-  label: string;
+  label: BilingualLabel;
   url: string;
 };
 
 /**
- * One entry per registered parser, describing the hierarchy the client
- * filters against: a department (the parser name) and the categories
- * it scrapes. Names are the API filter keys; labels are display names.
+ * A node in the parser hierarchy. Nodes are unified: any node may be a
+ * parser (`isParser`, with its own `categories` and, for single-site
+ * parsers, a `url`) and may also carry nested `children` (sub-parsers or
+ * pure groups). Pure groups have neither `url` nor categories. For example
+ * "edu-mse" is both a parser and the parent of "edu-mse-bio" and friends.
  */
-export type ApiParser = {
+export type ApiNode = {
+  /** Full parser name, or the full dash-joined key for a pure group. */
   name: string;
-  label: string;
-  department: string;
+  isParser: boolean;
+  label: BilingualLabel;
+  /** Site URL of a single-site parser; undefined otherwise. */
+  url?: string;
+  /** The parser's own categories (sub-sites); empty for pure groups. */
   categories: ApiCategory[];
+  /** Nested sub-parsers and groups; empty for leaves. */
+  children: ApiNode[];
+};
+
+export type ParsersResponse = {
+  tree: ApiNode[];
 };
 
 export type HealthResponse = {
