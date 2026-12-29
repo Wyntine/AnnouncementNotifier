@@ -88,6 +88,8 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
+  /* Never let stray content widen the page on narrow screens. */
+  overflow-x: clip;
 }
 
 button {

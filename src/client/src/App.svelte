@@ -857,6 +857,8 @@ function fileName(url: string): string {
 
   .search input {
     flex: 1;
+    /* Allow shrinking below the input's intrinsic width on narrow screens. */
+    min-width: 0;
     padding: 0.4rem 0.6rem;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -894,6 +896,18 @@ function fileName(url: string): string {
     justify-content: space-between;
     gap: 0.5rem;
     align-items: baseline;
+  }
+
+  /* Titles and meta labels shrink and break instead of widening the page. */
+  .announcement-head a,
+  .announcement-head span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .announcement-meta .parser {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .mark-read {
