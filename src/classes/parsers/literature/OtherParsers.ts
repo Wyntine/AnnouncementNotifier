@@ -91,7 +91,7 @@ export class TranslationAndInterpretingParser extends Parser {
 
 export class TurkishDialectsParser extends Parser {
   constructor() {
-    super("lit-turkish-dialects", "ctl.hacettepe.edu.tr", {
+    super("lit-turdia", "ctl.hacettepe.edu.tr", {
       general: "/tr/duyurular/duyurular-4",
       news: "/tr/duyurular/haberler-3",
       student: "/tr/duyurular/ogrenci_duyurulari-1",

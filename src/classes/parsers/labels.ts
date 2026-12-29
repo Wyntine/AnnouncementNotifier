@@ -9,7 +9,6 @@ import type { BilingualLabel } from "../../types/api.ts";
  */
 export const GROUP_LABELS: Record<string, BilingualLabel> = {
   inst: { tr: "Enstitüler", en: "Institutes" },
-  "lit-turkish": { tr: "Türk Dili", en: "Turkish Language" },
   sci: { tr: "Fen", en: "Science" },
   sport: { tr: "Spor Bilimleri", en: "Sports Sciences" },
 };
@@ -227,7 +226,7 @@ export const PARSER_LABELS: Record<string, BilingualLabel> = {
   "lit-psych": { tr: "Psikoloji", en: "Psychology" },
   "lit-ti": { tr: "Çeviribilim", en: "Translation and Interpreting" },
   "lit-turfolk": { tr: "Halk Bilimi", en: "Folklore" },
-  "lit-turkish-dialects": {
+  "lit-turdia": {
     tr: "Türk Lehçeleri",
     en: "Turkish Dialects",
   },
@@ -259,6 +258,7 @@ export const CATEGORY_LABELS: Record<string, BilingualLabel> = {
   courses: { tr: "Dersler", en: "Courses" },
   construction: { tr: "İnşaat", en: "Construction" },
   concerts: { tr: "Konserler", en: "Concerts" },
+  competition: { tr: "Yarışma", en: "Competition" },
   current: { tr: "Güncel", en: "Current" },
   de: { tr: "Almanca", en: "German" },
   distLearn: { tr: "Uzaktan Öğretim", en: "Distance Learning" },

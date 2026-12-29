@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import type { ApiNode } from "../../types/api.ts";
 import FilterNode from "./lib/FilterNode.svelte";
 import Icon, { type IconName } from "./lib/Icon.svelte";
 import {
@@ -169,6 +170,27 @@ function toggleNodeExpanded(name: string): void {
   expandedNodes = next;
 }
 
+/** Collects every node that renders a caret, recursively. */
+function collectExpandable(nodes: ApiNode[], into: Set<string>): void {
+  for (const node of nodes) {
+    if (node.children.length > 0 || node.categories.length > 1) {
+      into.add(node.name);
+    }
+    collectExpandable(node.children, into);
+  }
+}
+
+/** Collapses the tree when anything is open, otherwise expands it fully. */
+function toggleExpandAll(): void {
+  if (expandedNodes.size > 0) {
+    expandedNodes = new Set();
+    return;
+  }
+  const next = new Set<string>();
+  collectExpandable(store.filterTree, next);
+  expandedNodes = next;
+}
+
 /** Links not already used as the title's href. */
 function extraLinks(announcement: {
   url?: string;
@@ -215,14 +237,27 @@ function fileName(url: string): string {
   <section class="filters" role="dialog" aria-label="Filters">
     <div class="filters-head">
       <h2>Filters</h2>
-      <button
-        type="button"
-        class="icon-button"
-        aria-label="Close filters"
-        onclick={() => (filtersOpen = false)}
-      >
-        <Icon name="close" />
-      </button>
+      <div class="filters-head-actions">
+        <button
+          type="button"
+          class="icon-button"
+          aria-label={expandedNodes.size > 0 ? "Collapse all" : "Expand all"}
+          title={expandedNodes.size > 0 ? "Collapse all" : "Expand all"}
+          onclick={toggleExpandAll}
+        >
+          <Icon
+            name={expandedNodes.size > 0 ? "chevrons-up" : "chevrons-down"}
+          />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          aria-label="Close filters"
+          onclick={() => (filtersOpen = false)}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
     </div>
     {#if store.tree.length === 0}
       <p class="muted">Loading parsers…</p>
@@ -757,6 +792,12 @@ function fileName(url: string): string {
   .filters-head h2 {
     margin: 0;
     font-size: 1rem;
+  }
+
+  .filters-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .filters-foot {

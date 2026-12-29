@@ -4,6 +4,8 @@ export type IconName =
   | "bell"
   | "bell-off"
   | "chevron-down"
+  | "chevrons-down"
+  | "chevrons-up"
   | "close"
   | "link"
   | "minus"
@@ -28,6 +30,8 @@ const PATHS: Record<IconName, string[]> = {
     "M1 1l22 22",
   ],
   "chevron-down": ["M6 9l6 6 6-6"],
+  "chevrons-down": ["M7 6l5 5 5-5", "M7 13l5 5 5-5"],
+  "chevrons-up": ["M17 11l-5-5-5 5", "M17 18l-5-5-5 5"],
   close: ["M18 6L6 18", "M6 6l12 12"],
   link: [
     "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",

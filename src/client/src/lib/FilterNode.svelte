@@ -128,7 +128,7 @@ const singleCategory = $derived(
 
   .node-children {
     list-style: none;
-    margin: 0.35rem 0 0.5rem 1.5rem;
+    margin: 0.35rem 0 0 1.5rem;
     padding: 0;
     display: flex;
     flex-direction: column;
