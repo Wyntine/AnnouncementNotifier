@@ -7,13 +7,16 @@
   "scripts": {
     "start": "node dist/index.mjs",
     "dev": "tsx src/index.ts",
+    "dev:client": "vite src/client",
     "test": "tsx src/test.ts",
-    "build": "tsdown",
+    "build": "run-s build:server build:client",
+    "build:server": "tsdown",
+    "build:client": "vite build src/client",
     "prebuild": "run-s lint",
     "prepack": "run-s lint build",
     "lint": "run-s typeCheck oxlint format",
     "oxlint": "oxlint --fix --type-aware --deny-warnings ./src ./scripts",
-    "typeCheck": "tsc --noEmit && tsc --noEmit -p ./scripts/tsconfig.json",
+    "typeCheck": "tsc --noEmit && tsc --noEmit -p ./scripts/tsconfig.json && tsc --noEmit -p ./src/client/tsconfig.json",
     "format": "biome check --write .",
     "postinstall": "tsx scripts/symlink-biome.ts"
   },
@@ -27,22 +30,23 @@
   "license": "AGPL-3.0-only",
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@sveltejs/vite-plugin-svelte": "^6.2.1",
     "@tsconfig/strictest": "^2.0.9",
     "@types/html-to-text": "^9.0.4",
     "@types/node": "^26.6.11",
-    "@types/ws": "^8.18.2",
     "npm-run-all": "^4.1.5",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "svelte": "^5.45.0",
     "tsdown": "^0.23.8",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^7.1.5"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
     "html-to-text": "^10.0.1",
     "undici": "^8.14.1",
-    "ws": "^8.23.1",
     "yaml": "^2.9.1"
   },
   "exports": {

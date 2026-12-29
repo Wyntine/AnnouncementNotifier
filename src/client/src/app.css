@@ -1,0 +1,105 @@
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --text: #1c2333;
+  --muted: #5d667a;
+  --accent: #1b2a4a;
+  --accent-soft: #e3e9f5;
+  --border: #d8dee9;
+  --unread: #2563eb;
+  --scrollbar-thumb: #c3cad9;
+  --scrollbar-thumb-hover: #a8b2c6;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #10131a;
+  --surface: #1a1f2c;
+  --text: #e7eaf2;
+  --muted: #98a1b3;
+  --accent: #2c3e66;
+  --accent-soft: #26304a;
+  --border: #343e56;
+  --unread: #6ba3f8;
+  --scrollbar-thumb: #3d4763;
+  --scrollbar-thumb-hover: #4d5878;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10131a;
+    --surface: #1a1f2c;
+    --text: #e7eaf2;
+    --muted: #98a1b3;
+    --accent: #2c3e66;
+    --accent-soft: #26304a;
+    --border: #343e56;
+    --unread: #6ba3f8;
+    --scrollbar-thumb: #3d4763;
+    --scrollbar-thumb-hover: #4d5878;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+/* Reserve the scrollbar gutter so locking page scroll doesn't shift layout. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Freeze the page behind the filter panel. */
+html.filters-open {
+  overflow: hidden;
+}
+
+html.filters-open body {
+  padding-right: var(--scrollbar-width, 0px);
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: var(--unread);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
