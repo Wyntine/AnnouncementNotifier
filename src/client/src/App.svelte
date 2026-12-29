@@ -28,6 +28,10 @@ let expandedLinks = $state(new Set<string>());
 let expandedNodes = $state(new Set<string>());
 /** Max attachment pills shown inline before the "+N" overflow button. */
 const MAX_VISIBLE_FILES = 3;
+/** Pause after the last keystroke before the debounced search fires. */
+const SEARCH_DEBOUNCE_MS = 300;
+/** Pending debounced search timer, if any. */
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Freeze page scrolling behind the filter panel. Compensate for the removed
 // scrollbar with its measured width so the layout doesn't shift sideways.
@@ -67,11 +71,21 @@ onMount(() => {
   return () => {
     window.removeEventListener("scroll", onScroll);
     query.removeEventListener("change", onSystemThemeChange);
+    if (searchTimer !== null) {
+      clearTimeout(searchTimer);
+    }
   };
 });
 
 function onSearchInput(event: Event): void {
   searchDraft = (event.target as HTMLInputElement).value;
+  if (searchTimer !== null) {
+    clearTimeout(searchTimer);
+  }
+  searchTimer = setTimeout(() => {
+    searchTimer = null;
+    store.setSearch(searchDraft.trim());
+  }, SEARCH_DEBOUNCE_MS);
 }
 
 function goToTop(): void {
@@ -80,6 +94,10 @@ function goToTop(): void {
 
 function onSearchSubmit(event: SubmitEvent): void {
   event.preventDefault();
+  if (searchTimer !== null) {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+  }
   store.setSearch(searchDraft.trim());
 }
 

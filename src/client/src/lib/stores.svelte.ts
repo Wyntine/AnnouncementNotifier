@@ -265,6 +265,9 @@ class AppStore {
   }
 
   setSearch(query: string): void {
+    if (query === this.searchQuery) {
+      return;
+    }
     this.searchQuery = query;
     void this.loadAnnouncements();
   }
