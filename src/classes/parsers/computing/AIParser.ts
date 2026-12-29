@@ -17,7 +17,7 @@ export class AIParser extends Parser {
     super("compsci-ai", "ai.hacettepe.edu.tr", "/news.html");
   }
 
-  public override parse(siteData: string) {
+  public override parse(siteData: string, limit?: number, cutoff?: number) {
     const $ = load(siteData);
     const result = $(".news-list").extract({
       announcements: [
@@ -59,14 +59,23 @@ export class AIParser extends Parser {
         },
       ],
     });
-    const announcements = result.announcements.map((ann) => ({
-      date: ann.date ?? 0,
-      title: ann.title ?? "",
-      ...extractConditionally(ann, "description"),
-      ...parseLinkByType(ann.links),
-      ...extractConditionally(ann, "id"),
-    }));
+    const announcements = result.announcements.map((ann) => {
+      // A missing datetime attribute or unparsable text yields NaN, which
+      // `?? 0` would not catch; fall back to 0 only when not finite.
+      const date = ann.date;
+      return {
+        date: typeof date === "number" && Number.isFinite(date) ? date : 0,
+        title: ann.title ?? "",
+        ...extractConditionally(ann, "description"),
+        ...parseLinkByType(ann.links),
+        ...extractConditionally(ann, "id"),
+      };
+    });
 
-    return announcements;
+    const recent =
+      cutoff !== undefined
+        ? announcements.filter((announcement) => announcement.date >= cutoff)
+        : announcements;
+    return limit ? recent.slice(0, limit) : recent;
   }
 }

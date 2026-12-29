@@ -1,11 +1,6 @@
 import { load } from "cheerio";
 import type { ParsedAnnouncement } from "../../../types/announcements.ts";
-import {
-  encodeLink,
-  linkHasException,
-  normalizeNewlines,
-  parseLinkByType,
-} from "../../../utils/string.ts";
+import { normalizeNewlines, parseLinkByType } from "../../../utils/string.ts";
 import { Parser } from "../../Parser.ts";
 
 /**
@@ -30,33 +25,7 @@ export class SpeechTherapyParser extends Parser {
     );
   }
 
-  /**
-   * Plain filenames are resolved against the site root; the base implementation
-   * would mistake a bare "*.pdf" for a full domain.
-   */
-  public override addBaseSite(link: string | undefined): string | undefined {
-    if (!link) {
-      return undefined;
-    }
-
-    const trimmed = link.trim();
-    let finalLink: string;
-    if (trimmed.startsWith("http")) {
-      finalLink = trimmed;
-    } else if (trimmed.startsWith("mailto:") || trimmed.startsWith("tel:")) {
-      finalLink = trimmed;
-    } else if (trimmed.startsWith("/")) {
-      finalLink = `https://${this.baseSite}${trimmed}`;
-    } else if (linkHasException(trimmed)) {
-      finalLink = trimmed;
-    } else {
-      finalLink = `https://${this.baseSite}/${trimmed}`;
-    }
-
-    return encodeLink(finalLink);
-  }
-
-  public override parse(siteData: string, limit?: number) {
+  public override parse(siteData: string, limit?: number, cutoff?: number) {
     const $ = load(siteData);
     $("style, script").remove();
 
@@ -117,7 +86,11 @@ export class SpeechTherapyParser extends Parser {
     });
 
     announcements.sort((a, b) => b.date - a.date);
-    return limit ? announcements.slice(0, limit) : announcements;
+    const recent =
+      cutoff !== undefined
+        ? announcements.filter((announcement) => announcement.date >= cutoff)
+        : announcements;
+    return limit ? recent.slice(0, limit) : recent;
   }
 }
 

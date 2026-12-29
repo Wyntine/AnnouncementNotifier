@@ -11,10 +11,6 @@ export function logChecker(...args: unknown[]): void {
   log("[Checker]", ...args);
 }
 
-export function logWebsocket(...args: unknown[]): void {
-  log("[WebSocket]", ...args);
-}
-
 export function logParser(...args: unknown[]): void {
   log("[Parser]", ...args);
 }

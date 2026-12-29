@@ -1,16 +1,25 @@
 import { Agent } from "undici";
+import { REQUEST_TIMEOUT_IN_MILISECONDS } from "../constants.ts";
 import { log } from "./log.ts";
 
-// Undici's request() is expected to return a promise-like here
+// Without an explicit timeout, undici waits 300s for both response headers
+// and body chunks; a single hung site would stall the whole refresh.
+const insecureAgent = new Agent({
+  connect: { rejectUnauthorized: false },
+  headersTimeout: REQUEST_TIMEOUT_IN_MILISECONDS,
+  bodyTimeout: REQUEST_TIMEOUT_IN_MILISECONDS,
+});
+const secureAgent = new Agent({
+  headersTimeout: REQUEST_TIMEOUT_IN_MILISECONDS,
+  bodyTimeout: REQUEST_TIMEOUT_IN_MILISECONDS,
+});
+
 export async function fetchSchoolSitesWithTLSOff(url: string) {
   const urlData = new URL(url);
   // Keep the query string (e.g. `post.php?id=...`); dropping `search`
   // breaks sites that serve content based on query parameters (e.g. SKSDB).
   const { origin, pathname, search } = urlData;
   const path = `${pathname}${search}`;
-  // TODO: Reuse module-level Agent instances instead of creating new ones per call
-  const insecureAgent = new Agent({ connect: { rejectUnauthorized: false } });
-  const secureAgent = new Agent();
   const requestData = { method: "GET", origin, path };
 
   log(`Fetching site "${url}"...`);

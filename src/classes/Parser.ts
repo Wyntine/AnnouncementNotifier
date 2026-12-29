@@ -4,13 +4,13 @@ import { log, logParser } from "../utils/log.ts";
 import { fetchSchoolSitesWithTLSOff, isRequestOk } from "../utils/network.ts";
 import {
   encodeLink,
+  isEmailLink,
   isLinkAFile,
-  linkHasException,
+  isSchemelessDomain,
+  isTurkishPhone,
   normalizeNewlines,
   parseLinkByType,
 } from "../utils/string.ts";
-
-const unrelativeSiteRegex = /^\/{2,}.+/;
 
 export class Parser {
   public name: string;
@@ -47,10 +47,17 @@ export class Parser {
     }
   }
 
+  /**
+   * @param limit Maximum number of announcements to return (test mode).
+   * @param cutoff Announcements older than this are skipped. Listing pages are
+   * newest-first, so parsing stops at the first row older than the cutoff and
+   * its sub-site is never fetched.
+   */
   // TODO: Return type is a union but always a Promise; change to Promise<ParsedAnnouncement[]>
   public parse(
     siteData: string,
     limit?: number,
+    cutoff?: number,
   ): ParsedAnnouncement[] | Promise<ParsedAnnouncement[]> {
     const $ = load(siteData);
 
@@ -88,6 +95,12 @@ export class Parser {
       const finalResults = limit ? result.slice(0, limit) : result;
 
       for (const { link, date, title } of finalResults) {
+        if (cutoff !== undefined && date < cutoff) {
+          // Newest-first listing: once a row is older than the cutoff, the
+          // rest of the page is older too, so stop before fetching its sub-site.
+          break;
+        }
+
         if (!title || !Number.isFinite(date) || !link) {
           // TODO: Log error message
           logParser("Missing announcement data.");
@@ -103,7 +116,7 @@ export class Parser {
 
         // TODO: parseSubSite fetches every announcement link (N+1 requests); add caching/concurrency limit
         const subSiteLinks = isParseable
-          ? await this.parseSubSite(link)
+          ? ((await this.parseSubSite(link)) ?? [link])
           : [link];
 
         announcements.push({
@@ -118,26 +131,35 @@ export class Parser {
     })();
   }
 
-  public async parseSubSite(siteLink: string): Promise<string[]> {
-    // TODO: Wrap fetch in try/catch; a single failing sub-site crashes the whole parse
-    const response = await fetchSchoolSitesWithTLSOff(siteLink);
+  /**
+   * Fetches an announcement's detail page and extracts its links.
+   * Returns null when the page cannot be fetched or parsed, so a single
+   * failing sub-site does not discard the whole listing; the caller falls
+   * back to the announcement's own link.
+   */
+  public async parseSubSite(siteLink: string): Promise<string[] | null> {
+    try {
+      const response = await fetchSchoolSitesWithTLSOff(siteLink);
 
-    if (!isRequestOk(response.statusCode)) {
-      // TODO: Log error message
-      logParser("Request failed");
-      return [];
+      if (!isRequestOk(response.statusCode)) {
+        logParser(`Request failed for sub-site "${siteLink}"`);
+        return null;
+      }
+
+      const siteData = await this.decodeBody(response);
+      const $ = load(siteData);
+      return $(".icerik").extract({
+        links: [
+          {
+            selector: "a",
+            value: (el) => this.addBaseSite($(el).attr("href")),
+          },
+        ],
+      }).links;
+    } catch (error) {
+      logParser(`Failed to parse sub-site "${siteLink}":`, error);
+      return null;
     }
-
-    const siteData = await this.decodeBody(response);
-    const $ = load(siteData);
-    return $(".icerik").extract({
-      links: [
-        {
-          selector: "a",
-          value: (el) => this.addBaseSite($(el).attr("href")),
-        },
-      ],
-    }).links;
   }
 
   /**
@@ -151,33 +173,46 @@ export class Parser {
   }
 
   /**
-   * Changes the link to ensure that the link starts with "https://"
-   * and if it's a relative path, adds the base site URL.
+   * Resolves a raw href into an absolute link:
+   * - absolute links and `mailto:`/`tel:` schemes are kept intact
+   * - bare email addresses get `mailto:`, bare phone numbers get `tel:`
+   * - schemeless full domains (e.g. "piazza.com/course") keep their host
+   * - everything else is resolved against the site root, which also handles
+   *   root-relative ("/path"), parent-relative ("../path"), protocol-relative
+   *   ("//host/path") and bare filename hrefs
    */
   public addBaseSite(link: string | undefined): string | undefined {
     if (!link) {
       return undefined;
     }
 
-    // mailto: and tel: are URI schemes, not site paths; keep them intact.
-    if (link.startsWith("mailto:") || link.startsWith("tel:")) {
-      return link;
+    const trimmed = link.trim();
+    if (!trimmed) {
+      return undefined;
     }
 
-    // TODO: addBaseSite branch logic is convoluted and fragile; simplify
-    const finalLink = link.startsWith("http")
-      ? link
-      : link.startsWith("/")
-        ? unrelativeSiteRegex.test(link)
-          ? `https://${link.replace(/^\/+/, "")}`
-          : `https://${this.baseSite}${link}`
-        : linkHasException(link)
-          ? link
-          : link.split("/").at(0)?.includes(".")
-            ? `https://${link}`
-            : `https://${this.baseSite}/${link}`;
+    if (/^(?:https?|mailto|tel):/i.test(trimmed)) {
+      return trimmed;
+    }
 
-    return finalLink ? encodeLink(finalLink) : undefined;
+    if (isEmailLink(trimmed)) {
+      return `mailto:${trimmed}`;
+    }
+
+    if (isTurkishPhone(trimmed)) {
+      return `tel:${trimmed}`;
+    }
+
+    if (isSchemelessDomain(trimmed)) {
+      return encodeLink(`https://${trimmed}`);
+    }
+
+    try {
+      return new URL(trimmed, `https://${this.baseSite}/`).href;
+    } catch {
+      // Malformed href: fall back to plain concatenation against the site.
+      return encodeLink(`https://${this.baseSite}/${trimmed}`);
+    }
   }
 }
 

@@ -3,11 +3,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { Checker } from "./classes/Checker.ts";
 import type { Parser } from "./classes/Parser.ts";
 import * as parsers from "./classes/parsers/index.ts";
+import { SqlDatabase } from "./classes/SqlDatabase.ts";
 import { log } from "./utils/log.ts";
 
 const ANNOUNCEMENTS_PER_PARSER = 20;
 
-const checkedParsers = [parsers.science.ActuarialSciencesParser]
+const checkedParsers = [parsers.computing.CSParser]
   .flatMap<new () => Parser>((parser) =>
     typeof parser === "function" ? parser : Object.values(parser),
   )
@@ -15,7 +16,8 @@ const checkedParsers = [parsers.science.ActuarialSciencesParser]
 
 log(checkedParsers);
 
-const checker = new Checker();
+const database = new SqlDatabase();
+const checker = new Checker(database);
 checker.enableTestMode(ANNOUNCEMENTS_PER_PARSER);
 
 const parserData = await checker.fetchParsers({

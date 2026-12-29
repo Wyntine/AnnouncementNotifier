@@ -1,4 +1,6 @@
 import { load } from "cheerio";
+import type { CSAPIAnnouncement } from "../../../types/customParsers.ts";
+import { logParser } from "../../../utils/log.ts";
 import {
   normalizeUnevenHTMLToArray,
   parseLinkByType,
@@ -12,10 +14,10 @@ export class CSParser extends Parser {
   }
 
   // TODO: Add HTML-like href functionality later.
-  public override parse(siteData: string) {
+  public override parse(siteData: string, limit?: number, cutoff?: number) {
     // oxlint-disable-next-line typescript/no-unsafe-assignment -- external API response; shape validated by usage
     const data: CSAPIAnnouncement[] = JSON.parse(siteData);
-    return data.map((ann) => {
+    const announcements = data.map((ann) => {
       const { id, date, title, body } = ann;
       const $ = load(body);
       const t = load(title);
@@ -37,21 +39,23 @@ export class CSParser extends Parser {
         ...links,
       };
     });
-  }
-}
 
-interface CSAPIAnnouncement {
-  /**
-   * HTML text of the announcement
-   */
-  body: string;
-  title: string;
-  /**
-   * Date format: dd.mm.yyyy
-   */
-  date: string;
-  id: string;
-  visible: boolean;
-  important: boolean;
-  relevant: boolean;
+    // The API serves entries without a date (empty string), which parse to
+    // an invalid date; drop them instead of storing NaN.
+    const dated = announcements.filter((announcement) =>
+      Number.isFinite(announcement.date),
+    );
+    const skipped = announcements.length - dated.length;
+    if (skipped > 0) {
+      logParser(
+        `Skipped ${skipped.toString()} announcement(s) without a parsable date`,
+      );
+    }
+
+    const recent =
+      cutoff !== undefined
+        ? dated.filter((announcement) => announcement.date >= cutoff)
+        : dated;
+    return limit ? recent.slice(0, limit) : recent;
+  }
 }

@@ -26,6 +26,7 @@ export class SKSDBParser extends Parser {
   public override async parse(
     siteData: string,
     limit?: number,
+    cutoff?: number,
   ): Promise<ParsedAnnouncement[]> {
     const $ = load(siteData);
 
@@ -58,6 +59,12 @@ export class SKSDBParser extends Parser {
         logParser(`- date: ${date}`);
         logParser(`- link: ${link}`);
         continue;
+      }
+
+      if (cutoff !== undefined && date < cutoff) {
+        // Newest-first listing: once a row is older than the cutoff, the
+        // rest of the page is older too, so stop before fetching its sub-site.
+        break;
       }
 
       const subSiteData = await this.fetchPost(link);

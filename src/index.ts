@@ -1,6 +1,12 @@
 import { AnnouncementServer } from "./classes/Server.ts";
 import { logServer } from "./utils/log.ts";
 
+try {
+  process.loadEnvFile();
+} catch {
+  // No .env file; rely on defaults and the ambient environment.
+}
+
 const server = new AnnouncementServer();
 
 async function shutdown(): Promise<never> {
@@ -12,5 +18,9 @@ async function shutdown(): Promise<never> {
 process.on("SIGINT", () => void shutdown());
 process.on("SIGTERM", () => void shutdown());
 
-// TODO: Wrap server.start() in try/catch; handle port-in-use and other startup errors
-await server.start();
+try {
+  await server.start();
+} catch (error) {
+  logServer("Failed to start server:", error);
+  process.exit(1);
+}

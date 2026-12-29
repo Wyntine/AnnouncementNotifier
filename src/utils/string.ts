@@ -2,6 +2,21 @@ import type { LinkParseResult } from "../types/utils.ts";
 
 const excludedFileExtensions = [".html", ".php"];
 
+const emailRegex = /^[^\s@:/]+@[^\s@]+\.[^\s@]+$/;
+
+// Turkish phone numbers are 10 digits, optionally prefixed with "0" or
+// "+90"; separators (spaces, parentheses, dashes, dots) may sit between digits.
+const turkishPhoneRegex = /^(?:\+90|0)?[\s().-]*\d(?:[\s().-]*\d){9}$/;
+
+// A schemeless full domain (e.g. "piazza.com/course/x") has a host-like
+// first segment: dot-separated labels of letters, digits and hyphens.
+const hostSegmentRegex =
+  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+
+// Filenames end with a file extension; domains end with a TLD.
+const fileExtensionRegex =
+  /\.(?:pdf|html?|s?html?|php\d?|docx?|xlsx?|pptx?|jpe?g|png|gif|svg|webp|zip|rar|7z|gz|tar|mp[34]|mov|avi|txt|rtf|csv|odt|ods|odp|xml|json)$/i;
+
 /**
  * Trims and splits the text using "\n\n" as delimeter.
  */
@@ -24,7 +39,7 @@ export function normalizeUnevenHTML(text: string): string {
 }
 
 /**
- * Filters given links and returns an object with `files` and `links` array.
+ * Splits given links into `files` and `links` arrays.
  * - `files` array will have links ending with an extension name.
  * - `links` array will have other links.
  * @see {@link LinkParseResult} - Returned object
@@ -38,7 +53,7 @@ export function parseLinkByType(
     (prev, link) => {
       if (isLinkAFile(link) || fileUrls?.includes(link)) {
         prev.files.push(link);
-      } else if (!isIgnoredLink(link)) {
+      } else {
         prev.links.push(link);
       }
 
@@ -60,19 +75,6 @@ export function parseLinkByType(
   return resultObj;
 }
 
-// Links that are never useful for the announcements (e.g. phone numbers).
-export function isIgnoredLink(link: string): boolean {
-  if (link.startsWith("tel:")) {
-    return true;
-  }
-
-  if (link.startsWith("http://") || link.startsWith("https://")) {
-    return false;
-  }
-  // Other exception links (e.g. mailto:) are meaningful, keep them.
-  return !linkHasException(link);
-}
-
 // TODO: Find a better way to filter for attachment extensions in the future
 // TODO: without defining a static file extension list.
 export function isLinkAFile(link: string): boolean {
@@ -84,16 +86,39 @@ export function isLinkAFile(link: string): boolean {
       linkExtension.includes(".") &&
       // TODO: Use endsWith instead of includes for extension matching
       !excludedFileExtensions.find((file) => linkExtension.includes(file)) &&
-      !linkHasException(link)
+      !isEmailLink(link)
     );
   } catch {
     return false;
   }
 }
 
-// TODO: Check host instead of includes for @gmail.com
-export function linkHasException(link: string): boolean {
-  return link.startsWith("mailto:") || link.includes("@gmail.com");
+/**
+ * Returns true if the link is a `mailto:` link or a bare email address.
+ */
+export function isEmailLink(link: string): boolean {
+  return link.startsWith("mailto:") || emailRegex.test(link);
+}
+
+/**
+ * Returns true if the link is a bare Turkish phone number.
+ */
+export function isTurkishPhone(link: string): boolean {
+  return turkishPhoneRegex.test(link);
+}
+
+/**
+ * Returns true if the link is a schemeless full domain such as
+ * "piazza.com/hacettepe.edu.tr/fall2020/bbm427", rather than a path whose
+ * first segment merely contains a dot (e.g. "graduate-schedular.pdf" or a
+ * parent-relative "../files/x.pdf").
+ */
+export function isSchemelessDomain(link: string): boolean {
+  const firstSegment = link.split("/")[0] ?? "";
+  return (
+    hostSegmentRegex.test(firstSegment) &&
+    !fileExtensionRegex.test(firstSegment)
+  );
 }
 
 /**

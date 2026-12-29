@@ -28,6 +28,10 @@ export interface DatabaseHelper {
    * Waits until the database is initialized. Used for server start-up.
    */
   waitUntilInitialized(): Promise<void>;
+  /**
+   * Returns true when the database holds no announcements (initial state).
+   */
+  isEmpty(): boolean;
 }
 
 export interface GetAnnouncementsOptions {
@@ -36,9 +40,16 @@ export interface GetAnnouncementsOptions {
    */
   parsers?: string[];
   after?: number;
-}
-
-export interface DatabaseSchema {
-  announcements?: AnnouncementSchema[];
-  lastChecked?: number;
+  /**
+   * Case-insensitive substring match against the announcement title.
+   */
+  q?: string;
+  /**
+   * Maximum number of announcements to return (after sorting).
+   */
+  limit?: number;
+  /**
+   * Number of announcements to skip (after sorting).
+   */
+  offset?: number;
 }

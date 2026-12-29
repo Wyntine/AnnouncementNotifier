@@ -15,7 +15,8 @@ dist
 
 # Extra files
 
-database/announcements.yml
+database/*.yml
+database/*.db
 research/
 .env
 test/
