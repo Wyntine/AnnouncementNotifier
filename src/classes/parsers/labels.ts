@@ -9,7 +9,7 @@ import type { BilingualLabel } from "../../types/api.ts";
  */
 export const GROUP_LABELS: Record<string, BilingualLabel> = {
   inst: { tr: "Enstitüler", en: "Institutes" },
-  sci: { tr: "Fen", en: "Science" },
+  sci: { tr: "Fen Fakültesi", en: "Faculty of Science" },
   sport: { tr: "Spor Bilimleri", en: "Sports Sciences" },
 };
 

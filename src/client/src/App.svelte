@@ -315,13 +315,28 @@ function fileName(url: string): string {
 
 <div class="top-bar">
   <header>
-    <h1>Announcement Notifier</h1>
+    <img class="project-icon" src="/icon.svg" alt="" width={32} height={32} />
+    <form class="search" onsubmit={onSearchSubmit}>
+      <input
+        type="search"
+        placeholder="Search announcements…"
+        value={searchDraft}
+        oninput={onSearchInput}
+      />
+      <button type="submit" class="search-submit" aria-label="Search">
+        <Icon name="search" size={20} strokeWidth={2.4} />
+      </button>
+    </form>
   <div class="header-actions">
     {#if store.unreadCount > 0}
       <span class="badge">{store.unreadCount.toString()} new</span>
     {/if}
     <button
       type="button"
+      class="icon-button"
+      aria-label="Filters"
+      title="Filters"
+      aria-pressed={filtersOpen}
       onclick={() => {
         filtersOpen = !filtersOpen;
         if (filtersOpen) {
@@ -329,7 +344,7 @@ function fileName(url: string): string {
         }
       }}
     >
-      Filters
+      <Icon name="filter" size={20} strokeWidth={2.4} />
     </button>
     <div class="settings-anchor">
       <button
@@ -340,7 +355,7 @@ function fileName(url: string): string {
         title="Settings"
         onclick={() => (settingsOpen = !settingsOpen)}
       >
-        <Icon name="settings" size={22} strokeWidth={2.4} />
+        <Icon name="settings" size={20} strokeWidth={2.4} />
       </button>
       {#if settingsOpen}
         <div
@@ -399,16 +414,6 @@ function fileName(url: string): string {
     </div>
   </div>
 </header>
-
-<form class="search" onsubmit={onSearchSubmit}>
-  <input
-    type="search"
-    placeholder="Search announcements…"
-    value={searchDraft}
-    oninput={onSearchInput}
-  />
-  <button type="submit">Search</button>
-</form>
 </div>
 
 {#if store.error}
@@ -550,6 +555,52 @@ function fileName(url: string): string {
   {/if}
 </main>
 
+<nav class="bottom-bar" class:is-hidden={filtersOpen} aria-label="Quick actions">
+  <button
+    type="button"
+    class="icon-button"
+    aria-label="Settings"
+    aria-pressed={settingsOpen}
+    onclick={() => {
+      settingsOpen = !settingsOpen;
+      if (settingsOpen) {
+        filtersOpen = false;
+      }
+    }}
+  >
+    <Icon name="settings" size={20} strokeWidth={2.4} />
+  </button>
+  <button
+    type="button"
+    class="icon-button"
+    aria-label="Filters"
+    aria-pressed={filtersOpen}
+    onclick={() => {
+      filtersOpen = !filtersOpen;
+      if (filtersOpen) {
+        settingsOpen = false;
+      }
+    }}
+  >
+    <Icon name="filter" size={20} strokeWidth={2.4} />
+    {#if store.selectedCategories.size > 0}
+      <span class="nav-dot" aria-hidden="true"></span>
+    {/if}
+  </button>
+  <button
+    type="button"
+    class="icon-button"
+    aria-label="Search"
+    onclick={() => {
+      const input = document.querySelector<HTMLInputElement>(".search input");
+      input?.focus();
+      input?.scrollIntoView({ block: "nearest" });
+    }}
+  >
+    <Icon name="search" size={20} strokeWidth={2.4} />
+  </button>
+</nav>
+
 {#if showGoToTop}
   <button
     type="button"
@@ -577,14 +628,14 @@ function fileName(url: string): string {
     gap: 0.5rem;
     align-items: center;
     justify-content: space-between;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 0.5rem;
     background: var(--accent);
     color: #fff;
   }
 
-  header h1 {
-    margin: 0;
-    font-size: 1.1rem;
+  .project-icon {
+    display: block;
+    flex: none;
   }
 
   .header-actions {
@@ -623,8 +674,11 @@ function fileName(url: string): string {
   }
 
   .header-actions .icon-button {
-    border-color: rgba(255, 255, 255, 0.4);
+    border: none;
     color: #fff;
+    /* Counter the text-button padding so icon buttons stay square. */
+    width: 2rem;
+    padding: 0;
   }
 
   .badge {
@@ -785,6 +839,11 @@ function fileName(url: string): string {
     z-index: 10;
   }
 
+  /* The floating bottom navbar only exists on mobile. */
+  .bottom-bar {
+    display: none;
+  }
+
   .filters {
     position: fixed;
     top: 0;
@@ -867,10 +926,97 @@ function fileName(url: string): string {
     overscroll-behavior: contain;
   }
 
+  /* Mobile: the panel becomes a bottom sheet hugging its content, so the list
+     starts at the bottom of the screen with no dead space inside; wider
+     screens keep the full-height drawer with a top-anchored list. */
+  @media (max-width: 639px) {
+    .filters {
+      top: auto;
+      height: auto;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      border-radius: 12px 12px 0 0;
+    }
+
+    .departments {
+      flex: none;
+      max-height: 60dvh;
+    }
+
+    /* Filters and settings move out of the header into a floating navbar. */
+    .header-actions > button,
+    .settings-anchor > .icon-button {
+      display: none;
+    }
+
+    .bottom-bar {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 0.75rem;
+      z-index: 12;
+      display: flex;
+      gap: 0.25rem;
+      padding: 0.35rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    }
+
+    .bottom-bar.is-hidden {
+      display: none;
+    }
+
+    .bottom-bar .icon-button {
+      position: relative;
+      border: none;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 50%;
+    }
+
+    /* Dot under the filter icon while a view filter is active. */
+    .nav-dot {
+      position: absolute;
+      bottom: 0.3rem;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0.3rem;
+      height: 0.3rem;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .bottom-bar .icon-button[aria-pressed="true"] {
+      background: var(--accent-soft);
+    }
+
+    /* The settings menu opens upward, centered on the gear button: the navbar
+       is centered and the gear (first of three buttons) sits 3rem left of its
+       center, clamped to stay fully on screen. */
+    .settings-menu {
+      position: fixed;
+      top: auto;
+      bottom: 4.75rem;
+      left: max(8rem, min(calc(50% - 3rem), calc(100vw - 8rem)));
+      right: auto;
+      transform: translateX(-50%);
+    }
+
+    /* Keep the last card clear of the floating navbar. */
+    main {
+      padding-bottom: 5rem;
+    }
+  }
+
+  /* The search bar lives inside the accent banner. */
   .search {
     display: flex;
+    align-items: center;
     gap: 0.5rem;
-    padding: 0.75rem 1rem;
+    flex: 1;
+    min-width: 0;
   }
 
   .search input {
@@ -878,13 +1024,29 @@ function fileName(url: string): string {
     /* Allow shrinking below the input's intrinsic width on narrow screens. */
     min-width: 0;
     padding: 0.4rem 0.6rem;
-    border: 1px solid var(--border);
+    border: none;
     border-radius: 6px;
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
     font: inherit;
   }
 
+  .search input::placeholder {
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .search-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.4rem;
+    border: none;
+    background: transparent;
+    color: #fff;
+  }
+
   main {
-    padding: 0 1rem 2rem;
+    padding: 0.75rem 1rem 2rem;
   }
 
   .announcements {

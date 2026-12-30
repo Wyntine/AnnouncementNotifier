@@ -35,7 +35,7 @@ const singleCategory = $derived(
 </script>
 
 <li class="filter-node" class:is-group={!node.isParser}>
-  <div class="node-row">
+  <div class="node-row" class:is-checked={allCategoriesSelected}>
     {#if node.isParser && hasCategories}
       <label>
         <input
@@ -70,16 +70,21 @@ const singleCategory = $derived(
     <ul class="node-children">
       {#each node.categories as category (category.name)}
         <li>
-          <label>
-            <input
-              type="checkbox"
-              checked={store.selectedCategories.has(category.name)}
-              onchange={() => store.toggleCategory(category.name)}
-            />
-            <a href={category.url} target="_blank" rel="noreferrer">
-              {category.label[store.lang]}
-            </a>
-          </label>
+          <div
+            class="node-row"
+            class:is-checked={store.selectedCategories.has(category.name)}
+          >
+            <label>
+              <input
+                type="checkbox"
+                checked={store.selectedCategories.has(category.name)}
+                onchange={() => store.toggleCategory(category.name)}
+              />
+              <a href={category.url} target="_blank" rel="noreferrer">
+                {category.label[store.lang]}
+              </a>
+            </label>
+          </div>
         </li>
       {/each}
       {#each node.children as child (child.name)}
@@ -99,16 +104,76 @@ const singleCategory = $derived(
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
+    border-radius: 6px;
   }
 
-  /* Long names wrap instead of widening the list. */
+  .node-row.is-checked {
+    background: var(--accent-soft);
+  }
+
+  /* Hover last so it also gives feedback on checked rows. */
+  .node-row:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+
+  /* Checkbox and text share one line; long names wrap instead of widening. */
   .node-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
+  /* Label-only rows reserve the checkbox slot so every label aligns. */
   .node-text {
+    padding-left: 1.5rem;
     overflow-wrap: anywhere;
+  }
+
+  .node-row input[type="checkbox"] {
+    appearance: none;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    transition:
+      background 0.12s ease,
+      border-color 0.12s ease;
+  }
+
+  .node-row input[type="checkbox"]::before {
+    content: "";
+    width: 0.6rem;
+    height: 0.6rem;
+    transform: scale(0);
+    transition: transform 0.1s ease-in-out;
+    background: #fff;
+    clip-path: polygon(14% 44%, 0 60%, 38% 100%, 100% 18%, 84% 4%, 38% 68%);
+  }
+
+  .node-row input[type="checkbox"]:hover {
+    border-color: var(--muted);
+  }
+
+  .node-row input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .node-row input[type="checkbox"]:checked::before {
+    transform: scale(1);
+  }
+
+  .node-row input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--unread);
+    outline-offset: 2px;
   }
 
   .node-caret {
@@ -134,9 +199,5 @@ const singleCategory = $derived(
     flex-direction: column;
     gap: 0.25rem;
     font-size: 0.9rem;
-  }
-
-  .node-children label {
-    overflow-wrap: anywhere;
   }
 </style>

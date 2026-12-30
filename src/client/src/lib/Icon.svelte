@@ -7,6 +7,8 @@ export type IconName =
   | "chevrons-down"
   | "chevrons-up"
   | "close"
+  | "filter"
+  | "search"
   | "link"
   | "minus"
   | "monitor"
@@ -33,6 +35,8 @@ const PATHS: Record<IconName, string[]> = {
   "chevrons-down": ["M7 6l5 5 5-5", "M7 13l5 5 5-5"],
   "chevrons-up": ["M17 11l-5-5-5 5", "M17 18l-5-5-5 5"],
   close: ["M18 6L6 18", "M6 6l12 12"],
+  filter: ["M22 3H2l8 9.46V19l4 2v-8.54L22 3z"],
+  search: ["M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0z", "M21 21l-4.35-4.35"],
   link: [
     "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
     "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
