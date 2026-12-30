@@ -45,6 +45,8 @@ export class SqlDatabase implements DatabaseHelper {
 
   private readonly db: DatabaseSync;
   private lastChecked = 0;
+  /** Bumped on every committed save so response ETags invalidate. */
+  private revision = 0;
   private announcements: AnnouncementSchema[] = [];
   /** Staged since the last save(); persisted by save(). */
   private pending: (AnnouncementSchema & { id: string })[] = [];
@@ -128,6 +130,10 @@ export class SqlDatabase implements DatabaseHelper {
     return this.lastChecked;
   }
 
+  public getRevision(): number {
+    return this.revision;
+  }
+
   public async save(): Promise<void> {
     const insert = this.db.prepare(`
       INSERT OR IGNORE INTO announcements
@@ -162,6 +168,7 @@ export class SqlDatabase implements DatabaseHelper {
       throw error;
     }
 
+    this.revision += 1;
     this.pending = [];
   }
 

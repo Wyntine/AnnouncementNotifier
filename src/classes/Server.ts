@@ -231,10 +231,12 @@ export class AnnouncementServer {
       0,
     );
 
-    // The ETag versions the dataset by lastChecked and the exact query the
-    // response depends on (normalized so equivalent queries share one ETag),
-    // letting unchanged revalidations skip the database entirely.
-    const etag = `W/"${this.database.getLastChecked().toString()}-${hashString(
+    // The ETag versions the dataset by lastChecked and the save revision
+    // (bumped on every committed write, so data changes always invalidate
+    // cached bodies even when lastChecked is untouched) plus the exact query
+    // the response depends on (normalized so equivalent queries share one
+    // ETag), letting unchanged revalidations skip the database entirely.
+    const etag = `W/"${this.database.getLastChecked().toString()}-${this.database.getRevision().toString()}-${hashString(
       JSON.stringify({
         parsers: [...new Set(parsers)].toSorted(),
         after: after > 0 ? after : null,
