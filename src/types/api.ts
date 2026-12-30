@@ -54,6 +54,16 @@ export type AnnouncementsResponse = {
   offset: number;
 };
 
+/** An announcement whose content changed on the site after it was stored. */
+export type UpdatedAnnouncement = AnnouncementSchema & {
+  /** Epoch ms when the server detected the edit. */
+  updatedAt: number;
+};
+
+export type UpdatesResponse = {
+  updates: UpdatedAnnouncement[];
+};
+
 export type ErrorResponse = {
   error: string;
 };

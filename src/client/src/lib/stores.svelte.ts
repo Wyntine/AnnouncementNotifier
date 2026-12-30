@@ -366,6 +366,20 @@ class AppStore {
   }
 
   /**
+   * Flips an announcement back to unread, used when the site edits it after
+   * the user already read the old version.
+   */
+  markUnread(id: string): void {
+    if (!this.readIds.has(id)) {
+      return;
+    }
+    const next = new Set(this.readIds);
+    next.delete(id);
+    this.readIds = next;
+    persistReadIds(next);
+  }
+
+  /**
    * True when the announcement is backlog: published before the first visit.
    * Everything on screen at the first visit has been seen, so it counts as
    * read; anything newer than the first visit gets a read button.

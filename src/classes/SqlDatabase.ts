@@ -4,7 +4,11 @@ import { dirname, join } from "node:path";
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { parse } from "yaml";
 import { DEFAULT_FETCH_LIMIT } from "../constants.ts";
-import type { AnnouncementSchema } from "../types/announcements.ts";
+import type {
+  AnnouncementSchema,
+  ParsedAnnouncement,
+} from "../types/announcements.ts";
+import type { UpdatedAnnouncement } from "../types/api.ts";
 import type {
   DatabaseHelper,
   GetAnnouncementsOptions,
@@ -15,6 +19,16 @@ import { announcementId } from "../utils/parsers.ts";
 const SELECT_COLUMNS =
   "id, parser, title, date, url, description, links, files";
 
+/** A stored announcement with its primary key resolved. */
+type StoredAnnouncement = AnnouncementSchema & { id: string };
+
+/** Stored rows always carry an id; the schema keeps it optional. */
+function isStoredAnnouncement(
+  announcement: AnnouncementSchema,
+): announcement is StoredAnnouncement {
+  return announcement.id !== undefined;
+}
+
 /** Returns the value as a string array when it is one, undefined otherwise. */
 function toStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) {
@@ -24,6 +38,34 @@ function toStringArray(value: unknown): string[] | undefined {
     (item): item is string => typeof item === "string",
   );
   return strings.length > 0 ? strings : undefined;
+}
+
+function sameStringArray(
+  a: string[] | undefined,
+  b: string[] | undefined,
+): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  return a.every((item, index) => item === b[index]);
+}
+
+/**
+ * Whether two announcements carry identical content. The id already matched,
+ * so any difference in these fields is a silent site-side edit.
+ */
+function sameContent(a: ParsedAnnouncement, b: ParsedAnnouncement): boolean {
+  return (
+    a.title === b.title &&
+    a.date === b.date &&
+    a.url === b.url &&
+    sameStringArray(a.description, b.description) &&
+    sameStringArray(a.links, b.links) &&
+    sameStringArray(a.files, b.files)
+  );
 }
 
 /**
@@ -49,7 +91,22 @@ export class SqlDatabase implements DatabaseHelper {
   private revision = 0;
   private announcements: AnnouncementSchema[] = [];
   /** Staged since the last save(); persisted by save(). */
-  private pending: (AnnouncementSchema & { id: string })[] = [];
+  private pending: StoredAnnouncement[] = [];
+  /**
+   * Staged in-place edits since the last save(); persisted by save().
+   * `updatedAt` is null during the baseline pass, where differences against
+   * pre-feature rows are synced silently without notifying anyone.
+   */
+  private pendingUpdates: {
+    announcement: StoredAnnouncement;
+    updatedAt: number | null;
+  }[] = [];
+  /**
+   * Set when the updated_at column was just added: the first refresh syncs
+   * existing rows without stamping updated_at, so edits made before the
+   * feature shipped do not flood the client with notifications.
+   */
+  private baselinePending = false;
   private readonly initPromise: Promise<void>;
 
   constructor() {
@@ -100,25 +157,66 @@ export class SqlDatabase implements DatabaseHelper {
   }
 
   public addAnnouncements(data: AnnouncementSchema[]): this {
-    const seen = new Set(
-      this.announcements.map((announcement) => announcement.id),
-    );
+    const seen = new Map<string, StoredAnnouncement>();
+    for (const announcement of this.announcements) {
+      if (isStoredAnnouncement(announcement)) {
+        seen.set(announcement.id, announcement);
+      }
+    }
 
     for (const announcement of data) {
-      const withId: AnnouncementSchema & { id: string } = {
+      const withId: StoredAnnouncement = {
         ...announcement,
         id: announcement.id ?? announcementId(announcement),
       };
-      if (seen.has(withId.id)) {
+      const existing = seen.get(withId.id);
+      if (existing) {
+        if (sameContent(existing, withId)) {
+          continue;
+        }
+        // Silent update: the site edited the announcement in place. Sync the
+        // stored copy and stage the edit; during the baseline pass updated_at
+        // stays NULL so the change is not announced.
+        Object.assign(existing, {
+          title: withId.title,
+          date: withId.date,
+          url: withId.url,
+          description: withId.description,
+          links: withId.links,
+          files: withId.files,
+        });
+        this.pendingUpdates.push({
+          announcement: existing,
+          updatedAt: this.baselinePending ? null : Date.now(),
+        });
         continue;
       }
-      seen.add(withId.id);
+      seen.set(withId.id, withId);
       this.announcements.push(withId);
       this.pending.push(withId);
     }
 
     this.announcements = this.announcements.toSorted((a, b) => b.date - a.date);
     return this;
+  }
+
+  /**
+   * Announcements whose content changed on the site after `since` (epoch ms),
+   * newest edit first. Rows never updated have updated_at NULL and are
+   * excluded.
+   */
+  public getUpdates(since: number): UpdatedAnnouncement[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${SELECT_COLUMNS}, updated_at FROM announcements
+         WHERE updated_at IS NOT NULL AND updated_at > ?
+         ORDER BY updated_at DESC`,
+      )
+      .all(since);
+    return rows.map((row) => ({
+      ...this.rowToAnnouncement(row),
+      updatedAt: Number(row["updated_at"]),
+    }));
   }
 
   public updateLastChecked(date = Date.now()): this {
@@ -144,6 +242,15 @@ export class SqlDatabase implements DatabaseHelper {
       INSERT INTO meta (key, value) VALUES ('lastChecked', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
     `);
+    const update = this.db.prepare(`
+      UPDATE announcements
+      SET title = ?, date = ?, url = ?, description = ?, links = ?, files = ?,
+          updated_at = ?
+      WHERE id = ?
+    `);
+    const clearBaseline = this.db.prepare(
+      "UPDATE meta SET value = '0' WHERE key = 'updateBaseline'",
+    );
 
     this.db.exec("BEGIN");
     try {
@@ -161,6 +268,23 @@ export class SqlDatabase implements DatabaseHelper {
           announcement.files ? JSON.stringify(announcement.files) : null,
         );
       }
+      for (const { announcement, updatedAt } of this.pendingUpdates) {
+        update.run(
+          announcement.title,
+          announcement.date,
+          announcement.url ?? null,
+          announcement.description
+            ? JSON.stringify(announcement.description)
+            : null,
+          announcement.links ? JSON.stringify(announcement.links) : null,
+          announcement.files ? JSON.stringify(announcement.files) : null,
+          updatedAt,
+          announcement.id,
+        );
+      }
+      if (this.baselinePending) {
+        clearBaseline.run();
+      }
       setLastChecked.run(this.lastChecked.toString());
       this.db.exec("COMMIT");
     } catch (error) {
@@ -170,6 +294,8 @@ export class SqlDatabase implements DatabaseHelper {
 
     this.revision += 1;
     this.pending = [];
+    this.pendingUpdates = [];
+    this.baselinePending = false;
   }
 
   public async load(): Promise<void> {
@@ -189,6 +315,8 @@ export class SqlDatabase implements DatabaseHelper {
         value TEXT NOT NULL
       );
     `);
+
+    this.ensureUpdatedAtColumn();
 
     const migrated = this.db
       .prepare("SELECT value FROM meta WHERE key = 'migratedFromYaml'")
@@ -214,6 +342,30 @@ export class SqlDatabase implements DatabaseHelper {
 
   public async waitUntilInitialized() {
     await this.initPromise;
+  }
+
+  /**
+   * Adds the updated_at column to databases created before silent-update
+   * tracking existed and arms the baseline pass, so the first refresh syncs
+   * pre-existing rows without announcing their differences.
+   */
+  private ensureUpdatedAtColumn(): void {
+    const columns = this.db
+      .prepare("PRAGMA table_info(announcements)")
+      .all()
+      .map((column) => column["name"]);
+    if (!columns.includes("updated_at")) {
+      this.db.exec("ALTER TABLE announcements ADD COLUMN updated_at INTEGER");
+      this.db.exec(`
+        INSERT INTO meta (key, value) VALUES ('updateBaseline', '1')
+        ON CONFLICT(key) DO UPDATE SET value = '1'
+      `);
+    }
+    const flag = this.db
+      .prepare("SELECT value FROM meta WHERE key = 'updateBaseline'")
+      .get();
+    this.baselinePending =
+      typeof flag?.["value"] === "string" && flag["value"] === "1";
   }
 
   public isEmpty(): boolean {

@@ -4,7 +4,11 @@ import { stat } from "node:fs/promises";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
-import type { AnnouncementsResponse, HealthResponse } from "../types/api.ts";
+import type {
+  AnnouncementsResponse,
+  HealthResponse,
+  UpdatesResponse,
+} from "../types/api.ts";
 import { logServer } from "../utils/log.ts";
 import { buildParserHierarchy } from "../utils/parsers.ts";
 import { Checker } from "./Checker.ts";
@@ -151,6 +155,11 @@ export class AnnouncementServer {
         break;
       }
 
+      case "/api/updates": {
+        this.handleGetUpdates(req, res, url);
+        break;
+      }
+
       case "/api/refresh": {
         if (req.method !== "POST") {
           this.sendJson(res, 405, { error: "Method not allowed" });
@@ -266,6 +275,39 @@ export class AnnouncementServer {
       offset,
     };
 
+    this.sendJson(res, 200, response, {
+      "Cache-Control": "no-cache",
+      ETag: etag,
+    });
+  }
+
+  /**
+   * Announcements edited on the site since `since` (epoch ms), newest edit
+   * first. The ETag versions the dataset by lastChecked and the save revision
+   * plus the exact `since` window, so unchanged revalidations skip the
+   * database entirely.
+   */
+  private handleGetUpdates(
+    req: IncomingMessage,
+    res: ServerResponse,
+    url: URL,
+  ): void {
+    const since = Math.max(
+      Number.parseInt(url.searchParams.get("since") ?? "0", 10) || 0,
+      0,
+    );
+
+    const etag = `W/"${this.database.getLastChecked().toString()}-${this.database.getRevision().toString()}-${hashString(
+      JSON.stringify({ since }),
+    )}"`;
+    if (req.headers["if-none-match"] === etag) {
+      this.sendNotModified(res, etag);
+      return;
+    }
+
+    const response: UpdatesResponse = {
+      updates: this.database.getUpdates(since),
+    };
     this.sendJson(res, 200, response, {
       "Cache-Control": "no-cache",
       ETag: etag,

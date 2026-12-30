@@ -2,6 +2,7 @@ import type {
   AnnouncementsResponse,
   HealthResponse,
   ParsersResponse,
+  UpdatesResponse,
 } from "../../../types/api.ts";
 
 const BASE = "/api";
@@ -47,4 +48,8 @@ export function fetchAnnouncements(params: {
   return getJson<AnnouncementsResponse>(
     `/announcements${query.length > 0 ? `?${query}` : ""}`,
   );
+}
+
+export function fetchUpdates(since: number): Promise<UpdatesResponse> {
+  return getJson<UpdatesResponse>(`/updates?since=${String(since)}`);
 }

@@ -1,8 +1,9 @@
 import type { AnnouncementSchema } from "../../../types/announcements.ts";
-import { fetchHealth } from "./api.ts";
+import type { UpdatedAnnouncement } from "../../../types/api.ts";
+import { fetchHealth, fetchUpdates } from "./api.ts";
 import { store } from "./stores.svelte.ts";
 
-const POLL_INTERVAL = 30_000;
+const POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 /**
  * Only announcements from the last week can be "new". The server only
@@ -11,11 +12,34 @@ const POLL_INTERVAL = 30_000;
  */
 const RECENT_WINDOW = 7 * 24 * 60 * 60 * 1000;
 
+const LAST_UPDATE_KEY = "announcer:last-update-notified";
+
 let lastChecked: string | null = null;
 let baselineDone = false;
 
+function loadLastUpdateNotified(): number | null {
+  try {
+    const raw = localStorage.getItem(LAST_UPDATE_KEY);
+    const parsed = raw === null ? Number.NaN : Number(raw);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  } catch {
+    // Storage unavailable; fall through and treat every update as new.
+  }
+  return null;
+}
+
+function persistLastUpdateNotified(timestamp: number): void {
+  try {
+    localStorage.setItem(LAST_UPDATE_KEY, String(timestamp));
+  } catch {
+    // Storage unavailable; the timestamp stays session-only.
+  }
+}
+
 /**
- * Starts the smart-polling loop: health is checked every 30 seconds and
+ * Starts the smart-polling loop: health is checked every 5 minutes and
  * announcements are only re-fetched when the server's lastChecked changes.
  */
 export function startNotifications(): void {
@@ -41,8 +65,12 @@ async function poll(): Promise<void> {
 
     // First load: skip the notification pass. The first-login logic already
     // treats the backlog as read; fresh announcements notify on later polls.
-    if (!baselineDone) {
-      baselineDone = true;
+    const firstPass = !baselineDone;
+    baselineDone = true;
+
+    await pollUpdates(firstPass);
+
+    if (firstPass) {
       return;
     }
 
@@ -57,6 +85,46 @@ async function poll(): Promise<void> {
     }
   } catch {
     // Polling failures are transient; the next tick retries.
+  }
+}
+
+/**
+ * Checks for silently edited announcements since the last notification pass.
+ * Updated ids are flipped back to unread regardless of notification state;
+ * the browser notification itself only fires after the first pass.
+ */
+async function pollUpdates(firstPass: boolean): Promise<void> {
+  const since = loadLastUpdateNotified() ?? store.firstLogin;
+  let updates: UpdatedAnnouncement[];
+  try {
+    updates = (await fetchUpdates(since)).updates;
+  } catch {
+    // Transient failure: keep the old window and retry on the next tick.
+    return;
+  }
+  persistLastUpdateNotified(Date.now());
+
+  if (updates.length === 0) {
+    return;
+  }
+
+  for (const update of updates) {
+    if (update.id) {
+      store.markUnread(update.id);
+    }
+  }
+
+  if (firstPass) {
+    return;
+  }
+
+  const notifiable = updates.filter(
+    (update) =>
+      store.notifyCategories.size === 0 ||
+      store.notifyCategories.has(update.parser),
+  );
+  if (notifiable.length > 0) {
+    notifyUpdates(notifiable);
   }
 }
 
@@ -81,5 +149,34 @@ function notify(items: AnnouncementSchema[]): void {
     new Notification(`${(items.length - 3).toString()} more announcements`, {
       icon: "/icon-192.png",
     });
+  }
+}
+
+function notifyUpdates(items: UpdatedAnnouncement[]): void {
+  if (
+    !store.notificationsEnabled ||
+    !("Notification" in window) ||
+    Notification.permission !== "granted"
+  ) {
+    return;
+  }
+
+  const prefix = store.lang === "tr" ? "Güncellendi" : "Updated";
+
+  for (const item of items.slice(0, 3)) {
+    new Notification(item.title, {
+      body: `${prefix} · ${store.categoryMeta(item.parser).text} · ${new Date(item.date).toLocaleString(store.locale)}`,
+      icon: "/icon-192.png",
+      // The timestamp keeps repeated edits on the same announcement from
+      // being collapsed into one notification.
+      tag: `${item.id}-${String(item.updatedAt)}`,
+    });
+  }
+
+  if (items.length > 3) {
+    new Notification(
+      `${(items.length - 3).toString()} more updated announcements`,
+      { icon: "/icon-192.png" },
+    );
   }
 }
