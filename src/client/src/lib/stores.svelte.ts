@@ -7,6 +7,8 @@ const NOTIFY_KEY = "announcer:notify-categories";
 const FIRST_LOGIN_KEY = "announcer:first-login";
 const NOTIFICATIONS_ENABLED_KEY = "announcer:notifications-enabled";
 const LANG_KEY = "announcer:lang";
+const CACHE_KEY = "announcer:cached-announcements";
+const TREE_CACHE_KEY = "announcer:cached-tree";
 const MAX_READ_IDS = 2000;
 
 /** The two languages the hierarchy labels are provided in. */
@@ -84,6 +86,55 @@ function persistReadIds(ids: Set<string>): void {
   localStorage.setItem(READ_KEY, JSON.stringify([...ids].slice(-MAX_READ_IDS)));
 }
 
+/** The first page of announcements, cached so the list survives outages. */
+type CachedPage = {
+  announcements: AnnouncementSchema[];
+  total: number;
+  offset: number;
+};
+
+function loadCachedPage(): CachedPage | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw === null) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as CachedPage;
+    return Array.isArray(parsed.announcements) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistCachedPage(page: CachedPage): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(page));
+  } catch {
+    // Storage unavailable; the cache stays session-only.
+  }
+}
+
+function loadCachedTree(): ApiNode[] | null {
+  try {
+    const raw = localStorage.getItem(TREE_CACHE_KEY);
+    if (raw === null) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as ApiNode[];
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistCachedTree(tree: ApiNode[]): void {
+  try {
+    localStorage.setItem(TREE_CACHE_KEY, JSON.stringify(tree));
+  } catch {
+    // Storage unavailable; the cache stays session-only.
+  }
+}
+
 class AppStore {
   /** Parser hierarchy tree served by /api/parsers. */
   tree = $state<ApiNode[]>([]);
@@ -99,7 +150,8 @@ class AppStore {
   offset = $state(0);
   searchQuery = $state("");
   loading = $state(false);
-  error = $state<string | null>(null);
+  /** Set when a fetch failed because the server could not be reached. */
+  serverUnreachable = $state(false);
   readIds = $state<Set<string>>(loadReadIds());
   /** Epoch ms of the first visit; older announcements count as read. */
   firstLogin = $state(loadFirstLogin());
@@ -202,8 +254,11 @@ class AppStore {
     try {
       const response = await fetchParsers();
       this.tree = response.tree;
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
+      persistCachedTree(response.tree);
+    } catch {
+      // Server unreachable: keep the cached tree and tell the user.
+      this.serverUnreachable = true;
+      this.tree = loadCachedTree() ?? this.tree;
     }
   }
 
@@ -213,7 +268,6 @@ class AppStore {
     }
     const offset = append ? this.offset : 0;
     this.loading = true;
-    this.error = null;
     try {
       const response = await fetchAnnouncements({
         parsers: [...this.selectedCategories],
@@ -226,8 +280,25 @@ class AppStore {
         : response.announcements;
       this.total = response.total;
       this.offset = offset + response.announcements.length;
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
+      this.serverUnreachable = false;
+      if (!append) {
+        persistCachedPage({
+          announcements: response.announcements,
+          total: response.total,
+          offset: this.offset,
+        });
+      }
+    } catch {
+      // Server unreachable: keep the cached first page and tell the user.
+      this.serverUnreachable = true;
+      if (!append) {
+        const cached = loadCachedPage();
+        if (cached) {
+          this.announcements = cached.announcements;
+          this.total = cached.total;
+          this.offset = cached.offset;
+        }
+      }
     } finally {
       this.loading = false;
     }
@@ -294,25 +365,18 @@ class AppStore {
     persistReadIds(next);
   }
 
-  markAllRead(): void {
-    const next = new Set(this.readIds);
-    for (const announcement of this.visibleAnnouncements) {
-      if (announcement.id) {
-        next.add(announcement.id);
-      }
-    }
-    this.readIds = next;
-    persistReadIds(next);
-  }
-
-  /** True when the announcement predates the first login. */
-  isBeforeFirstLogin(announcement: AnnouncementSchema): boolean {
+  /**
+   * True when the announcement is backlog: published before the first visit.
+   * Everything on screen at the first visit has been seen, so it counts as
+   * read; anything newer than the first visit gets a read button.
+   */
+  isBacklog(announcement: AnnouncementSchema): boolean {
     return announcement.date < this.firstLogin;
   }
 
   isRead(announcement: AnnouncementSchema): boolean {
     return (
-      this.isBeforeFirstLogin(announcement) ||
+      this.isBacklog(announcement) ||
       (announcement.id !== undefined && this.readIds.has(announcement.id))
     );
   }

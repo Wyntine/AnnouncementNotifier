@@ -24,6 +24,14 @@ const allCategoriesSelected = $derived(
       store.selectedCategories.has(category.name),
     ),
 );
+/** Some but not all categories selected: show the dash state. */
+const indeterminate = $derived(
+  hasCategories &&
+    !allCategoriesSelected &&
+    node.categories.some((category) =>
+      store.selectedCategories.has(category.name),
+    ),
+);
 /** Expandable when it has child nodes or more than one category. */
 const canExpand = $derived(
   node.children.length > 0 || node.categories.length > 1,
@@ -41,6 +49,7 @@ const singleCategory = $derived(
         <input
           type="checkbox"
           checked={allCategoriesSelected}
+          indeterminate={indeterminate}
           onchange={() => store.toggleDepartment(node)}
         />
         {#if singleCategory}
@@ -58,6 +67,7 @@ const singleCategory = $derived(
       <button
         type="button"
         class="node-caret"
+        data-node={node.name}
         aria-expanded={isOpen}
         aria-label={isOpen ? `Collapse ${label}` : `Expand ${label}`}
         onclick={() => onToggle(node.name)}
@@ -169,6 +179,17 @@ const singleCategory = $derived(
 
   .node-row input[type="checkbox"]:checked::before {
     transform: scale(1);
+  }
+
+  /* Partial selection: accent fill with a white dash instead of the tick. */
+  .node-row input[type="checkbox"]:indeterminate {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .node-row input[type="checkbox"]:indeterminate::before {
+    transform: scale(1);
+    clip-path: polygon(0 42%, 100% 42%, 100% 58%, 0 58%);
   }
 
   .node-row input[type="checkbox"]:focus-visible {

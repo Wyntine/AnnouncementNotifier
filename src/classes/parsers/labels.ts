@@ -87,7 +87,10 @@ export const PARSER_LABELS: Record<string, BilingualLabel> = {
 
   // Faculty of Education
   edu: { tr: "Eğitim Fakültesi", en: "Faculty of Education" },
-  "edu-foreign": { tr: "Yabancı Diller", en: "Foreign Languages" },
+  "edu-foreign": {
+    tr: "Yabancı Diller Eğitimi",
+    en: "Foreign Languages Teaching",
+  },
   "edu-foreign-de": {
     tr: "Almanca Öğretmenliği",
     en: "German Language Teaching",

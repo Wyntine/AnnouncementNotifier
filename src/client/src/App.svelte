@@ -26,6 +26,10 @@ let expandedFiles = $state(new Set<string>());
 let expandedLinks = $state(new Set<string>());
 /** Nodes whose drop-down is open in the filter panel. */
 let expandedNodes = $state(new Set<string>());
+/** Local search inside the filter panel; narrows the tree, never the list. */
+let filterQuery = $state("");
+/** The filter panel element, used for focus management. */
+let filtersPanel = $state<HTMLElement | null>(null);
 /** Max attachment pills shown inline before the "+N" overflow button. */
 const MAX_VISIBLE_FILES = 3;
 /** Pause after the last keystroke before the debounced search fires. */
@@ -180,12 +184,24 @@ function toggleLinks(key: string): void {
 
 function toggleNodeExpanded(name: string): void {
   const next = new Set(expandedNodes);
-  if (next.has(name)) {
-    next.delete(name);
-  } else {
+  const opening = !next.has(name);
+  if (opening) {
     next.add(name);
+  } else {
+    next.delete(name);
   }
   expandedNodes = next;
+  if (opening) {
+    // Rows near the bottom of the list would push their children below the
+    // fold; bring the freshly opened group into view instead.
+    requestAnimationFrame(() => {
+      const caret = filtersPanel?.querySelector<HTMLElement>(
+        `.node-caret[data-node="${name}"]`,
+      );
+      const group = caret?.closest("li")?.querySelector("ul.node-children");
+      group?.scrollIntoView({ block: "nearest" });
+    });
+  }
 }
 
 /** Collects every node that renders a caret, recursively. */
@@ -207,6 +223,163 @@ function toggleExpandAll(): void {
   const next = new Set<string>();
   collectExpandable(store.filterTree, next);
   expandedNodes = next;
+}
+
+/** Normalizes for case- and diacritic-insensitive matching. */
+function normalizeLabel(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+/** True when either language of the label contains the normalized query. */
+function labelMatches(label: { tr: string; en: string }, q: string): boolean {
+  return (
+    normalizeLabel(label.tr).includes(q) || normalizeLabel(label.en).includes(q)
+  );
+}
+
+/**
+ * Narrows the tree to nodes whose label matches in either language, plus
+ * their ancestors; a matching parser keeps all of its categories, while a
+ * matching category keeps only itself under its parent chain.
+ */
+function filterTreeNodes(nodes: ApiNode[], q: string): ApiNode[] {
+  if (q.length === 0) {
+    return nodes;
+  }
+  const out: ApiNode[] = [];
+  for (const node of nodes) {
+    const selfMatch = labelMatches(node.label, q);
+    const children = filterTreeNodes(node.children, q);
+    const categories = selfMatch
+      ? node.categories
+      : node.categories.filter((category) => labelMatches(category.label, q));
+    if (selfMatch || children.length > 0 || categories.length > 0) {
+      out.push({ ...node, categories, children });
+    }
+  }
+  return out;
+}
+
+const visibleFilterTree = $derived.by(() =>
+  filterTreeNodes(store.filterTree, normalizeLabel(filterQuery)),
+);
+
+/** Every node name in the tree, for force-expanding while searching. */
+const allNodeNames = $derived.by(() => {
+  const names = new Set<string>();
+  const walk = (nodes: ApiNode[]): void => {
+    for (const node of nodes) {
+      names.add(node.name);
+      walk(node.children);
+    }
+  };
+  walk(store.filterTree);
+  return names;
+});
+
+/** While searching, every branch is open so matches are visible. */
+const effectiveExpanded = $derived(
+  filterQuery.length > 0 ? allNodeNames : expandedNodes,
+);
+
+/** Selected categories as removable chips, in tree order. */
+const selectedChips = $derived.by(() => {
+  if (store.selectedCategories.size === 0) {
+    return [];
+  }
+  const chips: { name: string; label: string; parent: string }[] = [];
+  const walk = (nodes: ApiNode[]): void => {
+    for (const node of nodes) {
+      const nodeLabel = node.label[store.lang];
+      for (const category of node.categories) {
+        if (store.selectedCategories.has(category.name)) {
+          const label = category.label[store.lang];
+          chips.push({
+            name: category.name,
+            label,
+            // The owning parser/group gives the chip its context; omitted
+            // when it would just repeat the category name.
+            parent: nodeLabel === label ? "" : nodeLabel,
+          });
+        }
+      }
+      walk(node.children);
+    }
+  };
+  walk(store.filterTree);
+  return chips;
+});
+
+// Move focus into the panel when it opens so Escape and the trap work at once.
+$effect(() => {
+  if (filtersOpen) {
+    filtersPanel?.focus({ preventScroll: true });
+  }
+});
+
+/** Escape closes (clearing the search first), Tab traps, arrows walk rows. */
+function onFiltersKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    if (filterQuery.length > 0) {
+      filterQuery = "";
+    } else {
+      filtersOpen = false;
+    }
+    return;
+  }
+  const panel = filtersPanel;
+  if (!panel) {
+    return;
+  }
+  if (event.key === "Tab") {
+    const focusables = [
+      ...panel.querySelectorAll<HTMLElement>(
+        'input, button, a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => el.getClientRects().length > 0);
+    if (focusables.length === 0) {
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+    return;
+  }
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.type !== "checkbox") {
+      return; // the search input keeps its caret keys
+    }
+    const rows = [
+      ...panel.querySelectorAll<HTMLInputElement>(
+        '.departments input[type="checkbox"]',
+      ),
+    ];
+    if (rows.length === 0) {
+      return;
+    }
+    const current = rows.indexOf(document.activeElement as HTMLInputElement);
+    const next =
+      event.key === "ArrowDown"
+        ? current < 0
+          ? 0
+          : Math.min(current + 1, rows.length - 1)
+        : current < 0
+          ? rows.length - 1
+          : Math.max(current - 1, 0);
+    event.preventDefault();
+    rows[next].focus();
+  }
 }
 
 /** Links not already used as the title's href. */
@@ -252,9 +425,23 @@ function fileName(url: string): string {
 
 {#if filtersOpen}
   <div class="filter-backdrop" onclick={() => (filtersOpen = false)}></div>
-  <section class="filters" role="dialog" aria-label="Filters">
+  <section
+    class="filters"
+    role="dialog"
+    aria-label="Filters"
+    tabindex={-1}
+    bind:this={filtersPanel}
+    onkeydown={onFiltersKeydown}
+  >
     <div class="filters-head">
-      <h2>Filters</h2>
+      <h2>
+        Filters
+        {#if store.selectedCategories.size > 0}
+          <span class="filter-count"
+            >{store.total.toString()} announcements</span
+          >
+        {/if}
+      </h2>
       <div class="filters-head-actions">
         <button
           type="button"
@@ -277,14 +464,50 @@ function fileName(url: string): string {
         </button>
       </div>
     </div>
+    <div class="filter-search">
+      <Icon name="search" size={16} strokeWidth={2.4} />
+      <input
+        type="search"
+        placeholder="Filter categories…"
+        aria-label="Filter categories"
+        value={filterQuery}
+        oninput={(event) => (filterQuery = event.currentTarget.value)}
+      />
+    </div>
+    {#if selectedChips.length > 0}
+      <ul class="filter-chips" aria-label="Selected categories">
+        {#each selectedChips as chip (chip.name)}
+          <li>
+            {#if chip.parent}
+              <span class="chip-parent">{chip.parent}</span>
+              <span class="chip-sep" aria-hidden="true">›</span>
+            {/if}
+            <span>{chip.label}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${
+                chip.parent ? `${chip.parent} › ` : ""
+              }${chip.label}`}
+              onclick={() => store.toggleCategory(chip.name)}
+            >
+              <Icon name="close" size={12} strokeWidth={2.4} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if store.tree.length === 0}
-      <p class="muted">Loading parsers…</p>
+      <p class="muted">
+        {store.serverUnreachable ? "Server unreachable." : "Loading parsers…"}
+      </p>
+    {:else if visibleFilterTree.length === 0}
+      <p class="muted">No categories match "{filterQuery}".</p>
     {:else}
       <ul class="departments">
-        {#each store.filterTree as node (node.name)}
+        {#each visibleFilterTree as node (node.name)}
           <FilterNode
             {node}
-            expanded={expandedNodes}
+            expanded={effectiveExpanded}
             onToggle={toggleNodeExpanded}
           />
         {/each}
@@ -292,7 +515,10 @@ function fileName(url: string): string {
     {/if}
     <div class="filters-foot">
       <button type="button" onclick={() => store.clearFilters()}>
-        Clear filters
+        Clear
+        {#if store.selectedCategories.size > 0}
+          ({store.selectedCategories.size.toString()})
+        {/if}
       </button>
       <button
         type="button"
@@ -300,9 +526,14 @@ function fileName(url: string): string {
         onclick={() => store.saveNotifyFilter()}
         title="Notifications are only sent for the categories saved here"
       >
-        {store.notifyCategories.size > 0
-          ? "Update notification filter"
-          : "Save notification filter"}
+        {store.notifyCategories.size > 0 ? "Update filter" : "Save filter"}
+      </button>
+      <button
+        type="button"
+        class="done-filter"
+        onclick={() => (filtersOpen = false)}
+      >
+        Done
       </button>
     </div>
     <p class="muted filter-hint">
@@ -416,15 +647,21 @@ function fileName(url: string): string {
 </header>
 </div>
 
-{#if store.error}
-  <p class="error">{store.error}</p>
+{#if store.serverUnreachable}
+  <p class="offline-notice" role="status">
+    Server unreachable{store.announcements.length > 0
+      ? " — showing cached announcements."
+      : "."}
+  </p>
 {/if}
 
 <main>
   {#if store.loading && store.announcements.length === 0}
     <p class="muted">Loading…</p>
   {:else if store.visibleAnnouncements.length === 0}
-    <p class="muted">No announcements found.</p>
+    {#if !store.serverUnreachable}
+      <p class="muted">No announcements found.</p>
+    {/if}
   {:else}
     <ul class="announcements">
       {#each store.visibleAnnouncements as announcement (announcementKey(announcement))}
@@ -437,7 +674,7 @@ function fileName(url: string): string {
             {:else}
               <span>{announcement.title}</span>
             {/if}
-            {#if !store.isBeforeFirstLogin(announcement)}
+            {#if !store.isBacklog(announcement)}
               <button
                 type="button"
                 class="mark-read"
@@ -892,9 +1129,93 @@ function fileName(url: string): string {
   }
 
   .filters-foot .save-filter {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .filters-foot .done-filter {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
+  }
+
+  .filter-count {
+    margin-left: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .filter-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+  }
+
+  .filter-search:focus-within {
+    border-color: var(--accent);
+  }
+
+  .filter-search input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+  }
+
+  .filter-search input:focus {
+    outline: none;
+  }
+
+  .filter-chips {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 6.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .filter-chips li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.3rem 0.2rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    color: var(--text);
+    font-size: 0.8rem;
+  }
+
+  .chip-parent,
+  .chip-sep {
+    color: var(--muted);
+  }
+
+  .filter-chips button {
+    display: inline-flex;
+    border: none;
+    background: none;
+    color: var(--muted);
+    padding: 0.15rem;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .filter-chips button:hover {
+    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    color: var(--accent);
   }
 
   .filter-hint {
@@ -1253,8 +1574,12 @@ function fileName(url: string): string {
     color: var(--muted);
   }
 
-  .error {
-    color: #b91c1c;
-    padding: 0 1rem;
+  .offline-notice {
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: color-mix(in srgb, var(--unread) 12%, transparent);
+    color: var(--text);
+    font-size: 0.85rem;
+    text-align: center;
   }
 </style>

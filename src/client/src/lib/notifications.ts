@@ -39,10 +39,10 @@ async function poll(): Promise<void> {
 
     await store.loadAnnouncements();
 
-    // First load: treat everything currently stored as already read.
+    // First load: skip the notification pass. The first-login logic already
+    // treats the backlog as read; fresh announcements notify on later polls.
     if (!baselineDone) {
       baselineDone = true;
-      store.markAllRead();
       return;
     }
 
