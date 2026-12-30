@@ -72,14 +72,14 @@ function notify(items: AnnouncementSchema[]): void {
   for (const item of items.slice(0, 3)) {
     new Notification(item.title, {
       body: `${store.categoryMeta(item.parser).text} · ${new Date(item.date).toLocaleString(store.locale)}`,
-      icon: "/icon.svg",
+      icon: "/icon-192.png",
       ...(item.id ? { tag: item.id } : {}),
     });
   }
 
   if (items.length > 3) {
     new Notification(`${(items.length - 3).toString()} more announcements`, {
-      icon: "/icon.svg",
+      icon: "/icon-192.png",
     });
   }
 }
