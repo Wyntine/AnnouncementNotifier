@@ -4,8 +4,10 @@ import type { ApiNode } from "../../types/api.ts";
 import FilterNode from "./lib/FilterNode.svelte";
 import Icon, { type IconName } from "./lib/Icon.svelte";
 import {
+  refreshNow,
   requestNotificationPermission,
   startNotifications,
+  stopNotifications,
 } from "./lib/notifications.ts";
 import {
   subscribePush,
@@ -41,6 +43,14 @@ const MAX_VISIBLE_FILES = 3;
 const SEARCH_DEBOUNCE_MS = 300;
 /** Pending debounced search timer, if any. */
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+/** Current pull-to-refresh drag distance (px), 0 when not pulling. */
+let pullDistance = $state(0);
+/** True from the moment a pull crosses the threshold until the refresh ends. */
+let pullRefreshing = $state(false);
+/** Displayed distance at which releasing triggers a refresh. */
+const PULL_THRESHOLD = 56;
+/** Maximum displayed pull distance, however far the finger travels. */
+const PULL_MAX = 120;
 
 // Freeze page scrolling behind the filter panel. Compensate for the removed
 // scrollbar with its measured width so the layout doesn't shift sideways.
@@ -82,13 +92,108 @@ onMount(() => {
   };
   window.addEventListener("scroll", onScroll, { passive: true });
 
+  // Pull-to-refresh, mobile only (coarse pointer on a narrow screen), from
+  // the top of the page. Desktop keeps polling only; the browser's own
+  // pull-to-refresh is suppressed via overscroll-behavior in app.css.
+  const mobileQuery = window.matchMedia(
+    "(pointer: coarse) and (max-width: 639px)",
+  );
+  let pullEnabled = mobileQuery.matches;
+  let pullTracking = false;
+  let pullTouchId: number | null = null;
+  let pullStartX = 0;
+  let pullStartY = 0;
+
+  const onMobileQueryChange = (): void => {
+    pullEnabled = mobileQuery.matches;
+    if (!pullEnabled) {
+      pullTracking = false;
+      pullDistance = 0;
+    }
+  };
+  mobileQuery.addEventListener("change", onMobileQueryChange);
+
+  const onTouchStart = (event: TouchEvent): void => {
+    if (
+      !pullEnabled ||
+      filtersOpen ||
+      pullRefreshing ||
+      event.touches.length !== 1 ||
+      window.scrollY > 0 ||
+      (event.target as Element).closest?.(".filters")
+    ) {
+      return;
+    }
+    const touch = event.touches[0];
+    pullTracking = true;
+    pullTouchId = touch.identifier;
+    pullStartX = touch.clientX;
+    pullStartY = touch.clientY;
+  };
+
+  const onTouchMove = (event: TouchEvent): void => {
+    if (!pullTracking || pullTouchId === null) {
+      return;
+    }
+    const touch = [...event.changedTouches].find(
+      (candidate) => candidate.identifier === pullTouchId,
+    );
+    if (!touch) {
+      return;
+    }
+    const deltaY = touch.clientY - pullStartY;
+    const deltaX = touch.clientX - pullStartX;
+    if (
+      deltaY <= 0 ||
+      Math.abs(deltaX) > Math.abs(deltaY) ||
+      window.scrollY > 0
+    ) {
+      pullTracking = false;
+      pullDistance = 0;
+      return;
+    }
+    // At the top and pulling down: take over from native scrolling/PTR.
+    event.preventDefault();
+    pullDistance = Math.min(deltaY * 0.5, PULL_MAX);
+  };
+
+  const onTouchEnd = (): void => {
+    if (!pullTracking) {
+      return;
+    }
+    pullTracking = false;
+    pullTouchId = null;
+    if (pullDistance < PULL_THRESHOLD || pullRefreshing) {
+      pullDistance = 0;
+      return;
+    }
+    pullRefreshing = true;
+    pullDistance = PULL_THRESHOLD;
+    void (async () => {
+      await refreshNow();
+      pullRefreshing = false;
+      pullDistance = 0;
+    })();
+  };
+
+  window.addEventListener("touchstart", onTouchStart, { passive: true });
+  window.addEventListener("touchmove", onTouchMove, { passive: false });
+  window.addEventListener("touchend", onTouchEnd);
+  window.addEventListener("touchcancel", onTouchEnd);
+
   // Keep the theme-color meta in sync when the system theme changes.
   const query = window.matchMedia("(prefers-color-scheme: dark)");
   const onSystemThemeChange = (): void => applyTheme(theme);
   query.addEventListener("change", onSystemThemeChange);
   return () => {
     window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("touchstart", onTouchStart);
+    window.removeEventListener("touchmove", onTouchMove);
+    window.removeEventListener("touchend", onTouchEnd);
+    window.removeEventListener("touchcancel", onTouchEnd);
+    mobileQuery.removeEventListener("change", onMobileQueryChange);
     query.removeEventListener("change", onSystemThemeChange);
+    stopNotifications();
     if (searchTimer !== null) {
       clearTimeout(searchTimer);
     }
@@ -588,6 +693,16 @@ function fileName(url: string): string {
       </button>
     </form>
   <div class="header-actions">
+    {#if store.polling}
+      <span
+        class="refresh-indicator"
+        role="status"
+        aria-label="Checking for new announcements"
+      >
+        <Icon name="refresh-cw" size={16} />
+        <span class="visually-hidden">Checking for new announcements…</span>
+      </span>
+    {/if}
     {#if store.unreadCount > 0}
       <span class="badge">{store.unreadCount.toString()} new</span>
     {/if}
@@ -682,6 +797,18 @@ function fileName(url: string): string {
       ? " — showing cached announcements."
       : "."}
   </p>
+{/if}
+
+{#if pullDistance > 0}
+  <div
+    class="pull-indicator"
+    class:is-ready={pullDistance >= PULL_THRESHOLD || pullRefreshing}
+    style="height: {pullDistance.toFixed(0)}px"
+    role="status"
+    aria-label={pullRefreshing ? "Refreshing announcements" : "Pull to refresh"}
+  >
+    <Icon name="refresh-cw" size={20} />
+  </div>
 {/if}
 
 <main>
@@ -952,6 +1079,52 @@ function fileName(url: string): string {
     border-radius: 999px;
     padding: 0.1rem 0.6rem;
     font-size: 0.85rem;
+  }
+
+  .refresh-indicator {
+    display: inline-flex;
+    align-items: center;
+    color: #fff;
+  }
+
+  .refresh-indicator svg {
+    animation: refresh-spin 1s linear infinite;
+  }
+
+  @keyframes refresh-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .refresh-indicator svg,
+    .pull-indicator.is-ready svg {
+      animation: none;
+    }
+  }
+
+  /* Grows with the pull; the icon spins once the threshold is reached. */
+  .pull-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: var(--muted);
+  }
+
+  .pull-indicator.is-ready svg {
+    animation: refresh-spin 1s linear infinite;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 
   .settings-anchor {

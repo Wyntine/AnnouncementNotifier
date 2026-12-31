@@ -150,6 +150,8 @@ class AppStore {
   offset = $state(0);
   searchQuery = $state("");
   loading = $state(false);
+  /** True while a background poll (health check and any reload) is running. */
+  polling = $state(false);
   /** Set when a fetch failed because the server could not be reached. */
   serverUnreachable = $state(false);
   readIds = $state<Set<string>>(loadReadIds());

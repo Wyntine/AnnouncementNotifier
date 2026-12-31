@@ -3,7 +3,7 @@ import type { UpdatedAnnouncement } from "../../../types/api.ts";
 import { fetchHealth, fetchUpdates } from "./api.ts";
 import { store } from "./stores.svelte.ts";
 
-const POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
+const POLL_INTERVAL = 60 * 1000; // 1 minute, while the app is visible
 
 /**
  * Only announcements from the last 5 days can be "new" (matching
@@ -14,17 +14,58 @@ const POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
 const RECENT_WINDOW = 5 * 24 * 60 * 60 * 1000;
 
 const LAST_UPDATE_KEY = "announcer:last-update-notified";
+const NOTIFIED_KEY = "announcer:notified-ids";
+const MAX_NOTIFIED_IDS = 1000;
 
 let lastChecked: string | null = null;
 let baselineDone = false;
 
 /**
- * Announcement ids already announced by a Web Push that reached this page
- * through the service worker. Polling skips them so a foreground page does
- * not re-notify what the push already showed.
+ * Announcement ids already notified — by polling, by an update check, or by
+ * a Web Push forwarded by the service worker. Persisted so a refresh (manual
+ * or automatic) never re-notifies an announcement the user has already
+ * been told about, even if they have not marked it read. "Unread" alone
+ * cannot gate notifications: it only means "not marked read", which stays
+ * true for announcements the user already received.
  */
-const pushSeenIds = new Set<string>();
+let notifiedIds = loadNotifiedIds();
 let pushDedupInstalled = false;
+
+function loadNotifiedIds(): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(
+      localStorage.getItem(NOTIFIED_KEY) ?? "[]",
+    );
+    return Array.isArray(parsed)
+      ? new Set(
+          parsed.filter((item): item is string => typeof item === "string"),
+        )
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function markNotified(ids: Iterable<string>): void {
+  let changed = false;
+  for (const id of ids) {
+    if (id && !notifiedIds.has(id)) {
+      notifiedIds.add(id);
+      changed = true;
+    }
+  }
+  if (!changed) {
+    return;
+  }
+  if (notifiedIds.size > MAX_NOTIFIED_IDS) {
+    notifiedIds = new Set([...notifiedIds].slice(-MAX_NOTIFIED_IDS));
+  }
+  try {
+    localStorage.setItem(NOTIFIED_KEY, JSON.stringify([...notifiedIds]));
+  } catch {
+    // Storage unavailable; dedup still works for this session.
+  }
+}
 
 function installPushDedupListener(): void {
   if (pushDedupInstalled || !("serviceWorker" in navigator)) {
@@ -44,11 +85,11 @@ function installPushDedupListener(): void {
       "announcementIds" in data.payload &&
       Array.isArray(data.payload.announcementIds)
     ) {
-      for (const id of data.payload.announcementIds) {
-        if (typeof id === "string") {
-          pushSeenIds.add(id);
-        }
-      }
+      markNotified(
+        data.payload.announcementIds.filter(
+          (id): id is string => typeof id === "string",
+        ),
+      );
     }
   });
 }
@@ -74,14 +115,67 @@ function persistLastUpdateNotified(timestamp: number): void {
   }
 }
 
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let pollInFlight = false;
+let notificationsStarted = false;
+
+function isVisible(): boolean {
+  return document.visibilityState !== "hidden";
+}
+
+function startPollTimer(): void {
+  if (pollTimer !== null) {
+    return;
+  }
+  pollTimer = setInterval(() => {
+    if (isVisible()) {
+      void poll();
+    }
+  }, POLL_INTERVAL);
+}
+
+function stopPollTimer(): void {
+  if (pollTimer !== null) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+function onVisibilityChange(): void {
+  if (isVisible()) {
+    // Catch up on any refresh missed while backgrounded; Web Push covers
+    // background delivery, so polling only runs while the app is open.
+    void poll();
+    startPollTimer();
+  } else {
+    stopPollTimer();
+  }
+}
+
 /**
- * Starts the smart-polling loop: health is checked every 5 minutes and
- * announcements are only re-fetched when the server's lastChecked changes.
+ * Starts the smart-polling loop: health is checked every minute while the
+ * app is visible, and announcements are only re-fetched when the server's
+ * lastChecked changes. Polling pauses when the page is hidden and resumes
+ * (with an immediate catch-up poll) when it comes back to the foreground.
  */
 export function startNotifications(): void {
+  if (notificationsStarted) {
+    return;
+  }
+  notificationsStarted = true;
   installPushDedupListener();
-  void poll();
-  setInterval(() => void poll(), POLL_INTERVAL);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  if (isVisible()) {
+    void poll();
+    startPollTimer();
+  }
+}
+
+export function stopNotifications(): void {
+  notificationsStarted = false;
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+  stopPollTimer();
+  store.polling = false;
 }
 
 export async function requestNotificationPermission(): Promise<void> {
@@ -90,10 +184,24 @@ export async function requestNotificationPermission(): Promise<void> {
   }
 }
 
-async function poll(): Promise<void> {
+/**
+ * Forces a reload even when the server reports no new refresh, for manual
+ * pull-to-refresh. Regular polls skip the reload when lastChecked is
+ * unchanged.
+ */
+export function refreshNow(): Promise<void> {
+  return poll(true);
+}
+
+async function poll(force = false): Promise<void> {
+  if (!isVisible() || pollInFlight) {
+    return;
+  }
+  pollInFlight = true;
+  store.polling = true;
   try {
     const health = await fetchHealth();
-    if (health.lastChecked === lastChecked) {
+    if (!force && health.lastChecked === lastChecked) {
       return;
     }
     lastChecked = health.lastChecked;
@@ -108,21 +216,36 @@ async function poll(): Promise<void> {
     await pollUpdates(firstPass);
 
     if (firstPass) {
+      // Everything already on screen has been seen; baseline it so later
+      // polls (including a manual refresh) do not notify about it.
+      markNotified(
+        store.announcements.flatMap((announcement) =>
+          announcement.id ? [announcement.id] : [],
+        ),
+      );
       return;
     }
 
     const fresh = store.notifiableAnnouncements.filter(
       (announcement) =>
         announcement.id &&
-        !pushSeenIds.has(announcement.id) &&
+        !notifiedIds.has(announcement.id) &&
         !store.isRead(announcement) &&
         announcement.date >= Date.now() - RECENT_WINDOW,
     );
     if (fresh.length > 0) {
+      markNotified(
+        fresh.flatMap((announcement) =>
+          announcement.id ? [announcement.id] : [],
+        ),
+      );
       notify(fresh);
     }
   } catch {
     // Polling failures are transient; the next tick retries.
+  } finally {
+    pollInFlight = false;
+    store.polling = false;
   }
 }
 
@@ -153,16 +276,22 @@ async function pollUpdates(firstPass: boolean): Promise<void> {
   }
 
   if (firstPass) {
+    markNotified(updates.flatMap((update) => (update.id ? [update.id] : [])));
     return;
   }
 
   const notifiable = updates.filter(
     (update) =>
-      (update.id === undefined || !pushSeenIds.has(update.id)) &&
+      (update.id === undefined || !notifiedIds.has(update.id)) &&
       (store.notifyCategories.size === 0 ||
         store.notifyCategories.has(update.parser)),
   );
   if (notifiable.length > 0) {
+    // Record before notifying so the fresh-announcement pass below does not
+    // also fire for an announcement already announced as updated.
+    markNotified(
+      notifiable.flatMap((update) => (update.id ? [update.id] : [])),
+    );
     notifyUpdates(notifiable);
   }
 }

@@ -90,6 +90,9 @@ body {
   line-height: 1.5;
   /* Never let stray content widen the page on narrow screens. */
   overflow-x: clip;
+  /* Mobile pull-to-refresh is custom (see App.svelte); suppress the
+     browser's native one so the two don't fight over the gesture. */
+  overscroll-behavior-y: none;
 }
 
 button {
