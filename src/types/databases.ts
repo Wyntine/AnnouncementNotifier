@@ -1,4 +1,32 @@
 import type { AnnouncementSchema } from "./announcements.ts";
+import type { UpdatedAnnouncement } from "./api.ts";
+
+/**
+ * What one refresh found: brand-new announcements and in-place edits.
+ * Updates detected during the baseline pass are synced silently and are
+ * not reported here.
+ */
+export interface RefreshChanges {
+  /** Announcements whose id was not seen before. */
+  added: AnnouncementSchema[];
+  /** Announcements whose content changed on the site. */
+  updated: UpdatedAnnouncement[];
+}
+
+/** A stored Web Push subscription, keyed by its push-service endpoint. */
+export interface PushSubscription {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  /** Client-generated device token; used to authorize updates/removals. */
+  deviceId: string;
+  enabled: boolean;
+  lang: "tr" | "en";
+  /** Parser/category names; empty means all. */
+  categories: string[];
+  createdAt: number;
+  updatedAt: number;
+}
 
 /**
  * Common functions to be used across different database providers.
@@ -8,9 +36,10 @@ import type { AnnouncementSchema } from "./announcements.ts";
 export interface DatabaseHelper {
   getAnnouncements(options?: GetAnnouncementsOptions): AnnouncementSchema[];
   /**
-   * Adds given announcements to the temporary announcements.
+   * Adds given announcements to the temporary announcements and reports
+   * which of them were new or changed.
    */
-  addAnnouncements(data: AnnouncementSchema[]): this;
+  addAnnouncements(data: AnnouncementSchema[]): RefreshChanges;
   /**
    * Replaces temporary last check date with a specific time or current time.
    */

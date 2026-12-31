@@ -7,6 +7,11 @@ import {
   requestNotificationPermission,
   startNotifications,
 } from "./lib/notifications.ts";
+import {
+  subscribePush,
+  syncPushPreferences,
+  unsubscribePush,
+} from "./lib/push.ts";
 import { store } from "./lib/stores.svelte.ts";
 import { applyTheme, getTheme, setTheme, type Theme } from "./lib/theme.ts";
 
@@ -55,6 +60,15 @@ onMount(() => {
   void store.loadParsers();
   void store.loadAnnouncements();
   startNotifications();
+  // Silently re-sync the push subscription if notifications are on; this
+  // repairs subscriptions the browser rotated while the page was closed.
+  if (
+    store.notificationsEnabled &&
+    "Notification" in window &&
+    Notification.permission === "granted"
+  ) {
+    void syncPushPreferences();
+  }
 
   // Load the next page of announcements when scrolling near the bottom.
   const onScroll = (): void => {
@@ -141,6 +155,21 @@ async function onNotificationsToggle(event: Event): Promise<void> {
       "Notification" in window ? Notification.permission : "denied";
   }
   store.setNotificationsEnabled(checked);
+  if (checked && notificationPermission === "granted") {
+    void subscribePush();
+  } else if (!checked) {
+    void unsubscribePush();
+  }
+}
+
+function selectLang(lang: "tr" | "en"): void {
+  store.setLang(lang);
+  void syncPushPreferences();
+}
+
+function saveNotifyFilter(): void {
+  store.saveNotifyFilter();
+  void syncPushPreferences();
 }
 
 function formatDate(date: number): string {
@@ -523,7 +552,7 @@ function fileName(url: string): string {
       <button
         type="button"
         class="save-filter"
-        onclick={() => store.saveNotifyFilter()}
+        onclick={() => saveNotifyFilter()}
         title="Notifications are only sent for the categories saved here"
       >
         {store.notifyCategories.size > 0 ? "Update filter" : "Save filter"}
@@ -600,14 +629,14 @@ function fileName(url: string): string {
               <button
                 type="button"
                 aria-pressed={store.lang === "tr"}
-                onclick={() => store.setLang("tr")}
+                onclick={() => selectLang("tr")}
               >
                 Türkçe
               </button>
               <button
                 type="button"
                 aria-pressed={store.lang === "en"}
-                onclick={() => store.setLang("en")}
+                onclick={() => selectLang("en")}
               >
                 English
               </button>

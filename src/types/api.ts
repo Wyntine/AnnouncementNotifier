@@ -67,3 +67,49 @@ export type UpdatesResponse = {
 export type ErrorResponse = {
   error: string;
 };
+
+/** Notification preferences attached to a push subscription. */
+export type PushPreferences = {
+  enabled: boolean;
+  lang: "tr" | "en";
+  /** Parser/category names; empty means all. */
+  categories: string[];
+};
+
+export type PushSubscriptionRequest = {
+  deviceId: string;
+  subscription: {
+    endpoint: string;
+    keys: {
+      p256dh: string;
+      auth: string;
+    };
+  };
+  preferences: PushPreferences;
+};
+
+export type PushPreferencesUpdate = {
+  deviceId: string;
+  endpoint: string;
+  preferences: PushPreferences;
+};
+
+export type PushPublicKeyResponse = {
+  publicKey: string;
+};
+
+export type PushSubscriptionResponse = {
+  ok: true;
+};
+
+/** Payload sent to the service worker's push handler. */
+export type PushPayload = {
+  kind: "new" | "updated";
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+  announcementIds: string[];
+  /** Epoch ms of the refresh that produced this push. */
+  lastChecked: number;
+};

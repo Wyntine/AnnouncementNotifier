@@ -7,11 +7,16 @@ import { extname, join, normalize, resolve } from "node:path";
 import type {
   AnnouncementsResponse,
   HealthResponse,
+  PushPreferences,
+  PushPublicKeyResponse,
+  PushSubscriptionRequest,
+  PushSubscriptionResponse,
   UpdatesResponse,
 } from "../types/api.ts";
 import { logServer } from "../utils/log.ts";
 import { buildParserHierarchy } from "../utils/parsers.ts";
 import { Checker } from "./Checker.ts";
+import { PushService } from "./PushService.ts";
 import { SqlDatabase } from "./SqlDatabase.ts";
 
 const SCHEDULE_INTERVAL = 60 * 60 * 1000; // 1 hour
@@ -37,10 +42,126 @@ function hashString(value: string): string {
   return createHash("sha1").update(value).digest("hex").slice(0, 16);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function parsePreferences(value: unknown): PushPreferences | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  if (typeof value["enabled"] !== "boolean") {
+    return undefined;
+  }
+  if (value["lang"] !== "tr" && value["lang"] !== "en") {
+    return undefined;
+  }
+  if (
+    !Array.isArray(value["categories"]) ||
+    value["categories"].length > 200 ||
+    !value["categories"].every(isNonEmptyString)
+  ) {
+    return undefined;
+  }
+  return {
+    enabled: value["enabled"],
+    lang: value["lang"],
+    categories: value["categories"],
+  };
+}
+
+function parsePushSubscriptionRequest(
+  value: unknown,
+): PushSubscriptionRequest | undefined {
+  if (!isRecord(value) || !isNonEmptyString(value["deviceId"])) {
+    return undefined;
+  }
+  if (!isRecord(value["subscription"])) {
+    return undefined;
+  }
+  const subscription = value["subscription"];
+  if (
+    !isNonEmptyString(subscription["endpoint"]) ||
+    !isHttpsUrl(subscription["endpoint"])
+  ) {
+    return undefined;
+  }
+  if (!isRecord(subscription["keys"])) {
+    return undefined;
+  }
+  const keys = subscription["keys"];
+  if (!isNonEmptyString(keys["p256dh"]) || !isNonEmptyString(keys["auth"])) {
+    return undefined;
+  }
+  const preferences = parsePreferences(value["preferences"]);
+  if (!preferences) {
+    return undefined;
+  }
+  return {
+    deviceId: value["deviceId"],
+    subscription: {
+      endpoint: subscription["endpoint"],
+      keys: { p256dh: keys["p256dh"], auth: keys["auth"] },
+    },
+    preferences,
+  };
+}
+
+function parsePushPreferencesUpdate(
+  value: unknown,
+):
+  | { deviceId: string; endpoint: string; preferences: PushPreferences }
+  | undefined {
+  if (
+    !isRecord(value) ||
+    !isNonEmptyString(value["deviceId"]) ||
+    !isNonEmptyString(value["endpoint"]) ||
+    !isHttpsUrl(value["endpoint"])
+  ) {
+    return undefined;
+  }
+  const preferences = parsePreferences(value["preferences"]);
+  if (!preferences) {
+    return undefined;
+  }
+  return {
+    deviceId: value["deviceId"],
+    endpoint: value["endpoint"],
+    preferences,
+  };
+}
+
+function parsePushRemoval(
+  value: unknown,
+): { deviceId: string; endpoint: string } | undefined {
+  if (
+    !isRecord(value) ||
+    !isNonEmptyString(value["deviceId"]) ||
+    !isNonEmptyString(value["endpoint"]) ||
+    !isHttpsUrl(value["endpoint"])
+  ) {
+    return undefined;
+  }
+  return { deviceId: value["deviceId"], endpoint: value["endpoint"] };
+}
+
 export class AnnouncementServer {
   private httpServer: Server | null = null;
   private readonly checker: Checker;
   private readonly database: SqlDatabase;
+  private readonly pushService: PushService;
   private timerId: NodeJS.Timeout | null = null;
   private nextRefreshAt = 0;
   private isRefreshing = false;
@@ -54,6 +175,7 @@ export class AnnouncementServer {
   constructor() {
     this.database = new SqlDatabase();
     this.checker = new Checker(this.database);
+    this.pushService = new PushService(this.database);
   }
 
   public async start(): Promise<void> {
@@ -157,6 +279,37 @@ export class AnnouncementServer {
 
       case "/api/updates": {
         this.handleGetUpdates(req, res, url);
+        break;
+      }
+
+      case "/api/push/vapid-public-key": {
+        if (req.method !== "GET") {
+          this.sendJson(res, 405, { error: "Method not allowed" });
+          break;
+        }
+        if (!this.pushService.enabled || !this.pushService.publicKey) {
+          this.sendJson(res, 503, {
+            error: "Push notifications are not configured",
+          });
+          break;
+        }
+        const body: PushPublicKeyResponse = {
+          publicKey: this.pushService.publicKey,
+        };
+        this.sendJson(res, 200, body, { "Cache-Control": "no-store" });
+        break;
+      }
+
+      case "/api/push/subscriptions": {
+        if (req.method === "POST") {
+          await this.handleRegisterPushSubscription(req, res);
+        } else if (req.method === "PUT") {
+          await this.handleUpdatePushSubscription(req, res);
+        } else if (req.method === "DELETE") {
+          await this.handleDeletePushSubscription(req, res);
+        } else {
+          this.sendJson(res, 405, { error: "Method not allowed" });
+        }
         break;
       }
 
@@ -314,6 +467,120 @@ export class AnnouncementServer {
     });
   }
 
+  private async handleRegisterPushSubscription(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
+    const body = await this.readJsonBody(req);
+    if (!body.ok) {
+      this.sendJson(res, body.status, { error: body.error });
+      return;
+    }
+    const parsed = parsePushSubscriptionRequest(body.value);
+    if (!parsed) {
+      this.sendJson(res, 400, { error: "Invalid subscription request" });
+      return;
+    }
+    const now = Date.now();
+    this.database.upsertPushSubscription({
+      endpoint: parsed.subscription.endpoint,
+      p256dh: parsed.subscription.keys.p256dh,
+      auth: parsed.subscription.keys.auth,
+      deviceId: parsed.deviceId,
+      enabled: parsed.preferences.enabled,
+      lang: parsed.preferences.lang,
+      categories: parsed.preferences.categories,
+      createdAt: now,
+      updatedAt: now,
+    });
+    this.sendJson(res, 200, { ok: true } satisfies PushSubscriptionResponse);
+  }
+
+  private async handleUpdatePushSubscription(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
+    const body = await this.readJsonBody(req);
+    if (!body.ok) {
+      this.sendJson(res, body.status, { error: body.error });
+      return;
+    }
+    const parsed = parsePushPreferencesUpdate(body.value);
+    if (!parsed) {
+      this.sendJson(res, 400, { error: "Invalid preferences request" });
+      return;
+    }
+    const updated = this.database.updatePushPreferences(
+      parsed.endpoint,
+      parsed.deviceId,
+      parsed.preferences,
+    );
+    if (!updated) {
+      this.sendJson(res, 404, { error: "Subscription not found" });
+      return;
+    }
+    this.sendJson(res, 200, { ok: true } satisfies PushSubscriptionResponse);
+  }
+
+  private async handleDeletePushSubscription(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
+    const body = await this.readJsonBody(req);
+    if (!body.ok) {
+      this.sendJson(res, body.status, { error: body.error });
+      return;
+    }
+    const parsed = parsePushRemoval(body.value);
+    if (!parsed) {
+      this.sendJson(res, 400, { error: "Invalid removal request" });
+      return;
+    }
+    const removed = this.database.removePushSubscription(
+      parsed.endpoint,
+      parsed.deviceId,
+    );
+    if (!removed) {
+      this.sendJson(res, 404, { error: "Subscription not found" });
+      return;
+    }
+    this.sendJson(res, 200, { ok: true } satisfies PushSubscriptionResponse);
+  }
+
+  /**
+   * Reads and parses a JSON request body, capped to keep abusive clients
+   * from buffering unbounded payloads.
+   */
+  private async readJsonBody(
+    req: IncomingMessage,
+  ): Promise<
+    | { ok: true; value: unknown }
+    | { ok: false; status: 400 | 413; error: string }
+  > {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      if (Buffer.isBuffer(chunk)) {
+        size += chunk.length;
+        chunks.push(chunk);
+      } else if (typeof chunk === "string") {
+        size += Buffer.byteLength(chunk);
+        chunks.push(Buffer.from(chunk));
+      } else {
+        continue;
+      }
+      if (size > 16 * 1024) {
+        req.destroy();
+        return { ok: false, status: 413, error: "Request body too large" };
+      }
+    }
+    try {
+      return { ok: true, value: JSON.parse(Buffer.concat(chunks).toString()) };
+    } catch {
+      return { ok: false, status: 400, error: "Invalid JSON body" };
+    }
+  }
+
   private async handleStatic(
     _req: IncomingMessage,
     res: ServerResponse,
@@ -427,11 +694,17 @@ export class AnnouncementServer {
 
     try {
       logServer("Refreshing announcements...");
+      // The initial check stores the whole backlog; pushing it would flood
+      // every subscriber, so only non-initial refreshes notify.
+      const initialCheck = this.database.isEmpty();
       const announcements = await this.checker.refresh();
-      this.database.addAnnouncements(announcements);
+      const changes = this.database.addAnnouncements(announcements);
       this.database.updateLastChecked();
       await this.database.save();
       logServer(`Refreshed ${announcements.length.toString()} announcements`);
+      if (!initialCheck) {
+        void this.pushService.notify(changes, this.database.getLastChecked());
+      }
     } catch (error) {
       logServer("Error during refresh:", error);
     } finally {

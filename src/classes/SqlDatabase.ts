@@ -12,6 +12,8 @@ import type { UpdatedAnnouncement } from "../types/api.ts";
 import type {
   DatabaseHelper,
   GetAnnouncementsOptions,
+  PushSubscription,
+  RefreshChanges,
 } from "../types/databases.ts";
 import { log } from "../utils/log.ts";
 import { announcementId } from "../utils/parsers.ts";
@@ -156,13 +158,16 @@ export class SqlDatabase implements DatabaseHelper {
     return rows.map((row) => this.rowToAnnouncement(row));
   }
 
-  public addAnnouncements(data: AnnouncementSchema[]): this {
+  public addAnnouncements(data: AnnouncementSchema[]): RefreshChanges {
     const seen = new Map<string, StoredAnnouncement>();
     for (const announcement of this.announcements) {
       if (isStoredAnnouncement(announcement)) {
         seen.set(announcement.id, announcement);
       }
     }
+
+    const changes: RefreshChanges = { added: [], updated: [] };
+    const now = Date.now();
 
     for (const announcement of data) {
       const withId: StoredAnnouncement = {
@@ -185,19 +190,21 @@ export class SqlDatabase implements DatabaseHelper {
           links: withId.links,
           files: withId.files,
         });
-        this.pendingUpdates.push({
-          announcement: existing,
-          updatedAt: this.baselinePending ? null : Date.now(),
-        });
+        const updatedAt = this.baselinePending ? null : now;
+        this.pendingUpdates.push({ announcement: existing, updatedAt });
+        if (updatedAt !== null) {
+          changes.updated.push({ ...existing, updatedAt });
+        }
         continue;
       }
       seen.set(withId.id, withId);
       this.announcements.push(withId);
       this.pending.push(withId);
+      changes.added.push(withId);
     }
 
     this.announcements = this.announcements.toSorted((a, b) => b.date - a.date);
-    return this;
+    return changes;
   }
 
   /**
@@ -314,6 +321,17 @@ export class SqlDatabase implements DatabaseHelper {
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        endpoint TEXT PRIMARY KEY,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        lang TEXT NOT NULL DEFAULT 'tr',
+        categories TEXT NOT NULL DEFAULT '[]',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
     `);
 
     this.ensureUpdatedAtColumn();
@@ -342,6 +360,101 @@ export class SqlDatabase implements DatabaseHelper {
 
   public async waitUntilInitialized() {
     await this.initPromise;
+  }
+
+  /** Inserts or replaces a push subscription, keyed by endpoint. */
+  public upsertPushSubscription(subscription: PushSubscription): void {
+    this.db
+      .prepare(
+        `INSERT INTO push_subscriptions
+           (endpoint, p256dh, auth, device_id, enabled, lang, categories,
+            created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(endpoint) DO UPDATE SET
+           p256dh = excluded.p256dh,
+           auth = excluded.auth,
+           device_id = excluded.device_id,
+           enabled = excluded.enabled,
+           lang = excluded.lang,
+           categories = excluded.categories,
+           updated_at = excluded.updated_at`,
+      )
+      .run(
+        subscription.endpoint,
+        subscription.p256dh,
+        subscription.auth,
+        subscription.deviceId,
+        subscription.enabled ? 1 : 0,
+        subscription.lang,
+        JSON.stringify(subscription.categories),
+        subscription.createdAt,
+        subscription.updatedAt,
+      );
+  }
+
+  public getPushSubscriptions(): PushSubscription[] {
+    const rows = this.db.prepare("SELECT * FROM push_subscriptions").all();
+    return rows.map((row) => ({
+      endpoint: typeof row["endpoint"] === "string" ? row["endpoint"] : "",
+      p256dh: typeof row["p256dh"] === "string" ? row["p256dh"] : "",
+      auth: typeof row["auth"] === "string" ? row["auth"] : "",
+      deviceId: typeof row["device_id"] === "string" ? row["device_id"] : "",
+      enabled: row["enabled"] === 1,
+      lang: row["lang"] === "en" ? "en" : "tr",
+      categories: this.parseJsonArray(row["categories"]) ?? [],
+      createdAt: typeof row["created_at"] === "number" ? row["created_at"] : 0,
+      updatedAt: typeof row["updated_at"] === "number" ? row["updated_at"] : 0,
+    }));
+  }
+
+  /**
+   * Updates the preferences of the subscription at `endpoint`, only when the
+   * caller's device token matches. Returns false when nothing matched.
+   */
+  public updatePushPreferences(
+    endpoint: string,
+    deviceId: string,
+    preferences: {
+      enabled: boolean;
+      lang: "tr" | "en";
+      categories: string[];
+    },
+  ): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE push_subscriptions
+         SET enabled = ?, lang = ?, categories = ?, updated_at = ?
+         WHERE endpoint = ? AND device_id = ?`,
+      )
+      .run(
+        preferences.enabled ? 1 : 0,
+        preferences.lang,
+        JSON.stringify(preferences.categories),
+        Date.now(),
+        endpoint,
+        deviceId,
+      );
+    return Number(result["changes"]) > 0;
+  }
+
+  /**
+   * Removes the subscription at `endpoint`, only when the caller's device
+   * token matches. Returns false when nothing matched.
+   */
+  public removePushSubscription(endpoint: string, deviceId: string): boolean {
+    const result = this.db
+      .prepare(
+        "DELETE FROM push_subscriptions WHERE endpoint = ? AND device_id = ?",
+      )
+      .run(endpoint, deviceId);
+    return Number(result["changes"]) > 0;
+  }
+
+  /** Removes a subscription regardless of owner; used for dead endpoints. */
+  public removePushSubscriptionByEndpoint(endpoint: string): void {
+    this.db
+      .prepare("DELETE FROM push_subscriptions WHERE endpoint = ?")
+      .run(endpoint);
   }
 
   /**

@@ -6,16 +6,52 @@ import { store } from "./stores.svelte.ts";
 const POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Only announcements from the last week can be "new". The server only
- * fetches this window on refreshes, so anything older is pre-existing
- * backlog — notifying about it (e.g. through a filtered view) is noise.
+ * Only announcements from the last 5 days can be "new" (matching
+ * ANNOUNCEMENT_AGE_DAYS on the server). The server only fetches this
+ * window on refreshes, so anything older is pre-existing backlog —
+ * notifying about it (e.g. through a filtered view) is noise.
  */
-const RECENT_WINDOW = 7 * 24 * 60 * 60 * 1000;
+const RECENT_WINDOW = 5 * 24 * 60 * 60 * 1000;
 
 const LAST_UPDATE_KEY = "announcer:last-update-notified";
 
 let lastChecked: string | null = null;
 let baselineDone = false;
+
+/**
+ * Announcement ids already announced by a Web Push that reached this page
+ * through the service worker. Polling skips them so a foreground page does
+ * not re-notify what the push already showed.
+ */
+const pushSeenIds = new Set<string>();
+let pushDedupInstalled = false;
+
+function installPushDedupListener(): void {
+  if (pushDedupInstalled || !("serviceWorker" in navigator)) {
+    return;
+  }
+  pushDedupInstalled = true;
+  navigator.serviceWorker.addEventListener("message", (event: MessageEvent) => {
+    const data: unknown = event.data;
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      "type" in data &&
+      data.type === "announcer:push" &&
+      "payload" in data &&
+      typeof data.payload === "object" &&
+      data.payload !== null &&
+      "announcementIds" in data.payload &&
+      Array.isArray(data.payload.announcementIds)
+    ) {
+      for (const id of data.payload.announcementIds) {
+        if (typeof id === "string") {
+          pushSeenIds.add(id);
+        }
+      }
+    }
+  });
+}
 
 function loadLastUpdateNotified(): number | null {
   try {
@@ -43,6 +79,7 @@ function persistLastUpdateNotified(timestamp: number): void {
  * announcements are only re-fetched when the server's lastChecked changes.
  */
 export function startNotifications(): void {
+  installPushDedupListener();
   void poll();
   setInterval(() => void poll(), POLL_INTERVAL);
 }
@@ -77,6 +114,7 @@ async function poll(): Promise<void> {
     const fresh = store.notifiableAnnouncements.filter(
       (announcement) =>
         announcement.id &&
+        !pushSeenIds.has(announcement.id) &&
         !store.isRead(announcement) &&
         announcement.date >= Date.now() - RECENT_WINDOW,
     );
@@ -120,8 +158,9 @@ async function pollUpdates(firstPass: boolean): Promise<void> {
 
   const notifiable = updates.filter(
     (update) =>
-      store.notifyCategories.size === 0 ||
-      store.notifyCategories.has(update.parser),
+      (update.id === undefined || !pushSeenIds.has(update.id)) &&
+      (store.notifyCategories.size === 0 ||
+        store.notifyCategories.has(update.parser)),
   );
   if (notifiable.length > 0) {
     notifyUpdates(notifiable);

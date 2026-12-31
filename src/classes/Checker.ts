@@ -22,7 +22,7 @@ export class Checker {
 
   /**
    * Pulls all announcements from all sites to a single array. On non-initial
-   * checks (database not empty) parsing stops at the one-week cutoff so older
+   * checks (database not empty) parsing stops at the age cutoff so older
    * announcements are never fetched; the initial check keeps everything.
    */
   public async refresh(): Promise<AnnouncementSchema[]> {
@@ -49,7 +49,7 @@ export class Checker {
     const dropped = announcements.length - recent.length;
     if (dropped > 0) {
       logChecker(
-        `Filtered ${dropped.toString()} announcement(s) older than 1 week`,
+        `Filtered ${dropped.toString()} announcement(s) older than ${ANNOUNCEMENT_AGE_DAYS.toString()} days`,
       );
     }
     return recent;
